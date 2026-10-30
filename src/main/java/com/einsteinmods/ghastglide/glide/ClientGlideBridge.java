@@ -2,6 +2,7 @@ package com.einsteinmods.ghastglide.glide;
 
 import com.einsteinmods.ghastglide.core.FlightInput;
 import com.einsteinmods.ghastglide.core.GlideSettings;
+import com.einsteinmods.ghastglide.core.PotionFlightSpeeds;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
@@ -12,6 +13,11 @@ public interface ClientGlideBridge {
       new ClientGlideBridge() {
         @Override
         public @Nullable GlideSettings effectiveSettings(Player rider) {
+          return null;
+        }
+
+        @Override
+        public @Nullable PotionFlightSpeeds potionSpeeds(Player rider) {
           return null;
         }
 
@@ -28,6 +34,9 @@ public interface ClientGlideBridge {
 
   /** Effective settings for {@code rider}, or null when glide is unavailable for them. */
   @Nullable GlideSettings effectiveSettings(Player rider);
+
+  /** Resolved "Speed from potions" speeds for {@code rider}, or null when glide is unavailable. */
+  @Nullable PotionFlightSpeeds potionSpeeds(Player rider);
 
   FlightInput input(Player rider);
 

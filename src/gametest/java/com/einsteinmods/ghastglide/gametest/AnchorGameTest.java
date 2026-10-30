@@ -4,16 +4,23 @@ import com.einsteinmods.ghastglide.anchor.AnchorRest;
 import com.einsteinmods.ghastglide.anchor.CallResult;
 import com.einsteinmods.ghastglide.anchor.GhastAnchors;
 import com.einsteinmods.ghastglide.anchor.GhastAttachments;
+import com.einsteinmods.ghastglide.anchor.GhastCall;
 import com.einsteinmods.ghastglide.anchor.GhastCalls;
 import com.einsteinmods.ghastglide.core.CreativeFlightModel;
 import com.einsteinmods.ghastglide.core.GlideSettings;
 import com.einsteinmods.ghastglide.core.LeaveMode;
 import com.einsteinmods.ghastglide.glide.ServerGlideSessions;
+import com.mojang.authlib.GameProfile;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
@@ -26,6 +33,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.FluidState;
@@ -46,10 +54,19 @@ public final class AnchorGameTest {
   private static final int WANDER_REQUEST_TICK = 80;
   private static final Vec3 WANDER_TARGET = new Vec3(3.0, 2.0, 3.0);
   private static final double FAR_CALL_OFFSET = 150.0;
+  // Adjustable call distance: a 200-block setting reaches the far caller (150 blocks), a 50-block
+  // one misses a caller 75 blocks away (within the 100-block default). A 400-block call (caller 300
+  // blocks away) gets 6 ticks per block before it gives up.
+  private static final double LONG_CALL_DISTANCE = 200.0;
+  private static final double SHORT_CALL_DISTANCE = 50.0;
+  private static final double MID_CALL_OFFSET = 75.0;
+  private static final double LONGEST_CALL_DISTANCE = 400.0;
+  private static final double LONGEST_CALL_OFFSET = 300.0;
+  private static final int LONGEST_CALL_MIN_TIMEOUT_TICKS = 2400;
   private static final int ANCHOR_CHECK_TICKS = 1200;
   private static final int BLOCKED_CHECK_TICKS = 60;
   private static final double MAX_ANCHOR_DRIFT = 0.5;
-  // Beyond the 6-block stop distance by less than a wall-blocked ghast (~6.9 away) is.
+  // Just beyond the 6-block stop distance: the called ghast has arrived.
   private static final double CALL_REACH = 6.5;
   private static final int WALL_X = 4;
   private static final int STRUCTURE_SIZE = 8;
@@ -127,6 +144,48 @@ public final class AnchorGameTest {
   // Tight enclosure: stone at x 5 and z 5 leaves the ghast (box x/z 0..4) one block of room.
   private static final int ENCLOSURE_WALL = 5;
   private static final int ENCLOSURE_WATCH_TICKS = 600;
+
+  // Call arena (24x16x8, barriers around): a stone wall across x 10, 8 blocks high, between the
+  // ghast (box x 0..4, y 1..5) and the caller 18.5 blocks east. The ghast must climb over it (box
+  // bottom 8, top 12, under the barrier roof at 16) and come down beside the caller (centre x
+  // 14.5).
+  private static final String CALL_ARENA = "ghastglide:call_arena";
+  private static final int ARENA_DEPTH = 8;
+  private static final Vec3 ARENA_GHAST_POSITION = new Vec3(2.0, 1.0, 4.0);
+  private static final Vec3 ARENA_CALLER_POSITION = new Vec3(20.5, 1.0, 4.0);
+  private static final int ARENA_WALL_X = 10;
+  private static final int ARENA_WALL_HEIGHT = 8;
+  private static final int ARENA_CALL_TICKS = 400;
+
+  // Stone box: walls at x 5 and z 5 and a ceiling at y 6 around the ghast (box x/z 0..4, y 1..5),
+  // barriers on the other sides; the caller stands outside. Giving up must come long before the
+  // 600-tick call timeout.
+  private static final Vec3 BOXED_GHAST_POSITION = new Vec3(2.0, 1.0, 2.0);
+  private static final int BOX_CEILING_Y = 6;
+  private static final int BOXED_CALL_TICKS = 200;
+
+  // Hillside (call arena): stone floor at y 0, a hill 2 blocks higher (x 0..17, y 1..2) with a
+  // 1-block step at x 18; the caller stands on the floor at x 20.5. The spot beside the caller
+  // (centre x 14.5, box y 1..5) is inside the hill, so the ghast (starting on top of it) stops
+  // above that spot, on the hill, and must count as arrived.
+  private static final int HILL_TOP_LAYER = 2;
+  private static final int HILL_EAST_X = 17;
+  private static final int HILL_STEP_X = 18;
+  private static final int ARENA_WIDTH = 24;
+  private static final Vec3 HILL_GHAST_POSITION = new Vec3(2.0, HILL_TOP_LAYER + 1, 4.0);
+  private static final double NEAR_ENOUGH_DISTANCE = CALL_STOP_DISTANCE + 2.0;
+
+  // Wall test: the ghast stays 6-8 blocks from the caller behind a wall up to the barrier roof,
+  // as near as the hillside one, and must give up. Stalling takes 60 ticks after the slide.
+  private static final int WALL_GIVE_UP_TICKS = 200;
+
+  // Timeout during unstuck: the call has this many ticks left when the ghast starts moving out.
+  private static final int TINY_CALL_TIMEOUT_TICKS = 1;
+
+  // Vanilla collision lets a box rest up to Shapes.EPSILON (1e-7) inside a block face it touches;
+  // only overlap beyond that counts as inside blocks.
+  private static final double CONTACT_TOLERANCE = 1.0E-6;
+  private static final int STUCK_CALL_TICKS = 300;
 
   @GameTest(maxTicks = ANCHOR_CHECK_TICKS + 20)
   public void stillModeGhastStaysInPlace(GameTestHelper helper) {
@@ -337,22 +396,226 @@ public final class AnchorGameTest {
 
   @GameTest(maxTicks = 200)
   public void callBringsGhastBesidePlayer(GameTestHelper helper) {
-    Player player = nearbyCaller(helper, false);
+    RecordingPlayer player = nearbyCaller(helper, false);
 
     CallResult result = GhastCalls.requestCall(player, helper.getLevel());
 
     helper.assertTrue(result == CallResult.STARTED, "call must start, got " + result);
+    helper.assertTrue(
+        player.messageKeys().equals(List.of(GhastCalls.STARTED_MESSAGE)),
+        "caller must be told the ghast is coming, got " + player.messageKeys());
     succeedWhenGhastNear(helper, player);
   }
 
-  @GameTest(maxTicks = 200)
-  public void noclipCallPassesThroughWall(GameTestHelper helper) {
-    Player player = nearbyCaller(helper, true);
-    buildWall(helper);
+  @GameTest(structure = CALL_ARENA, maxTicks = ARENA_CALL_TICKS)
+  public void callClimbsOverWallWithoutEnteringBlocks(GameTestHelper helper) {
+    for (int y = 0; y < ARENA_WALL_HEIGHT; y++) {
+      for (int z = 0; z < ARENA_DEPTH; z++) {
+        helper.setBlock(ARENA_WALL_X, y, z, Blocks.STONE);
+      }
+    }
+    Dismounted dismounted = dismount(helper, ARENA_GHAST_POSITION);
+    HappyGhast ghast = dismounted.ghast();
+    RecordingPlayer player = dismounted.rider();
+    player.setPos(helper.absoluteVec(ARENA_CALLER_POSITION));
+    // Uncapped policy with noclip on: the call must still collide.
+    ServerGlideSessions.join(player.getUUID(), true);
+    ServerGlideSessions.update(
+        player.getUUID(),
+        GlideSettings.DEFAULTS.withNoclipEnabled(true).withLeaveMode(LeaveMode.STILL));
 
     helper.assertTrue(
         GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
-    succeedWhenGhastNear(helper, player);
+    helper.onEachTick(() -> assertOutsideBlocks(helper, ghast));
+    helper.succeedWhen(
+        () -> {
+          helper.assertFalse(ghast.hasAttached(GhastAttachments.CALL), "call must finish");
+          double distance = horizontalDistance(ghast.position(), player.position());
+          helper.assertTrue(
+              Math.abs(distance - CALL_STOP_DISTANCE) <= STOP_DISTANCE_TOLERANCE,
+              "ghast stopped " + distance + " away");
+          helper.assertTrue(
+              player.lastMessageKey().equals(GhastCalls.ARRIVED_MESSAGE),
+              "caller must be told it arrived, got " + player.messageKeys());
+        });
+  }
+
+  @GameTest(maxTicks = BOXED_CALL_TICKS)
+  public void boxedInGhastGivesUpOutsideBlocks(GameTestHelper helper) {
+    for (int y = 0; y < STRUCTURE_SIZE; y++) {
+      for (int i = 0; i < STRUCTURE_SIZE; i++) {
+        helper.setBlock(ENCLOSURE_WALL, y, i, Blocks.STONE);
+        helper.setBlock(i, y, ENCLOSURE_WALL, Blocks.STONE);
+      }
+    }
+    for (int x = 0; x < ENCLOSURE_WALL; x++) {
+      for (int z = 0; z < ENCLOSURE_WALL; z++) {
+        helper.setBlock(x, BOX_CEILING_Y, z, Blocks.STONE);
+      }
+    }
+    Dismounted dismounted = dismount(helper, BOXED_GHAST_POSITION);
+    HappyGhast ghast = dismounted.ghast();
+    RecordingPlayer player = dismounted.rider();
+    player.setPos(helper.absoluteVec(NEAR_PLAYER_POSITION));
+
+    helper.assertTrue(
+        GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
+    helper.onEachTick(() -> assertOutsideBlocks(helper, ghast));
+    helper.succeedWhen(
+        () -> {
+          helper.assertFalse(ghast.hasAttached(GhastAttachments.CALL), "call must give up");
+          helper.assertTrue(GhastAnchors.isAnchored(ghast), "ghast must anchor where it is");
+          helper.assertTrue(
+              player.lastMessageKey().equals(GhastCalls.CANNOT_REACH_MESSAGE),
+              "caller must be told it cannot come, got " + player.messageKeys());
+        });
+  }
+
+  @GameTest(maxTicks = STUCK_CALL_TICKS, skyAccess = true)
+  public void ghastCalledInsideBlocksGetsOutFirst(GameTestHelper helper) {
+    fill(helper, 0, GROUND_TOP_LAYER, 0, STRUCTURE_SIZE - 1, Blocks.DIRT);
+    Dismounted dismounted = dismount(helper);
+    HappyGhast ghast = dismounted.ghast();
+    RecordingPlayer player = dismounted.rider();
+    player.setPos(helper.absoluteVec(AWAY_FROM_GHAST_POSITION));
+    ServerGlideSessions.update(
+        player.getUUID(), GlideSettings.DEFAULTS.withLeaveMode(LeaveMode.STILL));
+    Vec3 start = ghast.position();
+    helper.assertFalse(isOutsideBlocks(helper, ghast), "ghast must start sunk in the ground");
+
+    helper.assertTrue(
+        GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
+    helper.onEachTick(
+        () -> {
+          if (!isOutsideBlocks(helper, ghast)) {
+            double sideways = horizontalDistance(ghast.position(), start);
+            helper.assertTrue(
+                sideways == 0.0, "ghast moved " + sideways + " sideways inside blocks");
+          }
+        });
+    helper.succeedWhen(
+        () -> {
+          helper.assertFalse(ghast.hasAttached(GhastAttachments.CALL), "call must finish");
+          helper.assertTrue(isOutsideBlocks(helper, ghast), "ghast must end outside blocks");
+          double distance = horizontalDistance(ghast.position(), player.position());
+          helper.assertTrue(
+              Math.abs(distance - CALL_STOP_DISTANCE) <= STOP_DISTANCE_TOLERANCE,
+              "ghast stopped " + distance + " away");
+          helper.assertTrue(
+              player.lastMessageKey().equals(GhastCalls.ARRIVED_MESSAGE),
+              "caller must be told it arrived, got " + player.messageKeys());
+        });
+  }
+
+  @GameTest(structure = CALL_ARENA, maxTicks = ARENA_CALL_TICKS)
+  public void ghastStoppedBesideCallerOnHillsideHasArrived(GameTestHelper helper) {
+    for (int x = 0; x < ARENA_WIDTH; x++) {
+      for (int z = 0; z < ARENA_DEPTH; z++) {
+        helper.setBlock(x, 0, z, Blocks.STONE);
+        if (x <= HILL_STEP_X) {
+          helper.setBlock(x, 1, z, Blocks.STONE);
+        }
+        if (x <= HILL_EAST_X) {
+          helper.setBlock(x, HILL_TOP_LAYER, z, Blocks.STONE);
+        }
+      }
+    }
+    Dismounted dismounted = dismount(helper, HILL_GHAST_POSITION);
+    HappyGhast ghast = dismounted.ghast();
+    RecordingPlayer player = dismounted.rider();
+    player.setPos(helper.absoluteVec(ARENA_CALLER_POSITION));
+    ServerGlideSessions.update(
+        player.getUUID(), GlideSettings.DEFAULTS.withLeaveMode(LeaveMode.STILL));
+
+    helper.assertTrue(
+        GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
+    helper.onEachTick(() -> assertOutsideBlocks(helper, ghast));
+    helper.succeedWhen(
+        () -> {
+          assertFacesAnchored(helper, ghast, player);
+          double distance = horizontalDistance(ghast.position(), player.position());
+          helper.assertTrue(
+              distance <= NEAR_ENOUGH_DISTANCE, "ghast stopped " + distance + " away");
+          helper.assertTrue(
+              player.lastMessageKey().equals(GhastCalls.ARRIVED_MESSAGE),
+              "caller must be told it arrived, got " + player.messageKeys());
+        });
+  }
+
+  @GameTest(maxTicks = WALL_GIVE_UP_TICKS)
+  public void ghastStoppedNearCallerBehindWallCannotReach(GameTestHelper helper) {
+    RecordingPlayer player = nearbyCaller(helper, false);
+    buildWall(helper);
+    HappyGhast ghast = helper.findOneEntity(EntityTypes.HAPPY_GHAST);
+
+    helper.assertTrue(
+        GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
+    helper.succeedWhen(
+        () -> {
+          helper.assertFalse(ghast.hasAttached(GhastAttachments.CALL), "call must give up");
+          double distance = horizontalDistance(ghast.position(), player.position());
+          helper.assertTrue(
+              distance <= NEAR_ENOUGH_DISTANCE, "ghast must stop near, got " + distance);
+          helper.assertTrue(
+              player.lastMessageKey().equals(GhastCalls.CANNOT_REACH_MESSAGE),
+              "caller must be told it cannot come, got " + player.messageKeys());
+        });
+  }
+
+  @GameTest(maxTicks = STUCK_CALL_TICKS, skyAccess = true)
+  public void callTimeoutNeverLeavesGhastInsideBlocks(GameTestHelper helper) {
+    fill(helper, 0, GROUND_TOP_LAYER, 0, STRUCTURE_SIZE - 1, Blocks.DIRT);
+    Dismounted dismounted = dismount(helper);
+    HappyGhast ghast = dismounted.ghast();
+    RecordingPlayer player = dismounted.rider();
+    player.setPos(helper.absoluteVec(AWAY_FROM_GHAST_POSITION));
+    helper.assertFalse(isOutsideBlocks(helper, ghast), "ghast must start sunk in the ground");
+
+    helper.assertTrue(
+        GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
+    GhastCall call = ghast.getAttached(GhastAttachments.CALL);
+    helper.assertTrue(call != null, "started call must be attached");
+    if (call != null) {
+      ghast.setAttached(
+          GhastAttachments.CALL,
+          new GhastCall(
+              call.caller(),
+              call.leaveMode(),
+              call.alreadyNear(),
+              TINY_CALL_TIMEOUT_TICKS,
+              call.speed(),
+              call.blockedSideways(),
+              call.blockedVertically(),
+              call.closestDistance(),
+              call.peakHeight(),
+              call.stalledTicks(),
+              call.cruiseY()));
+    }
+    helper.succeedWhen(
+        () -> {
+          helper.assertFalse(ghast.hasAttached(GhastAttachments.CALL), "call must end");
+          helper.assertFalse(ghast.hasAttached(GhastAttachments.UNSTUCK), "move must finish");
+          helper.assertTrue(isOutsideBlocks(helper, ghast), "ghast must end outside blocks");
+          helper.assertTrue(GhastAnchors.isAnchored(ghast), "ghast must stay anchored");
+        });
+  }
+
+  @GameTest(maxTicks = 20)
+  public void leashedGhastIsBusy(GameTestHelper helper) {
+    Dismounted dismounted = dismount(helper);
+    HappyGhast ghast = dismounted.ghast();
+    RecordingPlayer player = dismounted.rider();
+    player.setPos(helper.absoluteVec(NEAR_PLAYER_POSITION));
+    ghast.setLeashedTo(helper.makeMockPlayer(GameType.SURVIVAL), true);
+
+    CallResult result = GhastCalls.requestCall(player, helper.getLevel());
+
+    helper.assertTrue(result == CallResult.BUSY, "leashed ghast must be busy, got " + result);
+    helper.assertFalse(ghast.hasAttached(GhastAttachments.CALL), "busy ghast must not fly");
+    helper.assertTrue(
+        player.messageKeys().equals(List.of(GhastCalls.BUSY_MESSAGE)),
+        "caller must be told it is busy, got " + player.messageKeys());
+    helper.succeed();
   }
 
   @GameTest(maxTicks = FAR_CALL_ARRIVAL_TICKS, skyAccess = true)
@@ -379,7 +642,7 @@ public final class AnchorGameTest {
   public void callWhenAlreadyNearOnlyTurnsToCaller(GameTestHelper helper) {
     Dismounted dismounted = dismount(helper, NEAR_GHAST_POSITION);
     HappyGhast ghast = dismounted.ghast();
-    Player player = dismounted.rider();
+    RecordingPlayer player = dismounted.rider();
     player.setPos(helper.absoluteVec(NEAR_PLAYER_POSITION));
     // Drift would move it after anchoring; only the call must keep it in place.
     ServerGlideSessions.update(
@@ -389,29 +652,38 @@ public final class AnchorGameTest {
 
     helper.assertTrue(
         GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
+    helper.assertTrue(player.messageKeys().isEmpty(), "a near ghast is not 'on its way'");
     helper.onEachTick(
         () -> {
           double moved = ghast.position().distanceTo(start);
           helper.assertTrue(moved <= MAX_NEAR_CALL_DISPLACEMENT, "near ghast moved " + moved);
         });
-    helper.succeedWhen(() -> assertFacesAnchored(helper, ghast, player));
+    helper.succeedWhen(
+        () -> {
+          assertFacesAnchored(helper, ghast, player);
+          helper.assertTrue(
+              player.messageKeys().equals(List.of(GhastCalls.ARRIVED_MESSAGE)),
+              "caller must only be told it arrived, got " + player.messageKeys());
+        });
   }
 
   @GameTest(maxTicks = BLOCKED_CHECK_TICKS + 20)
-  public void callWithoutNoclipCollidesWithWall(GameTestHelper helper) {
-    Player player = nearbyCaller(helper, false);
+  public void callCollidesWithWallEvenWithNoclip(GameTestHelper helper) {
+    Player player = nearbyCaller(helper, true);
     buildWall(helper);
+    HappyGhast ghast = helper.findOneEntity(EntityTypes.HAPPY_GHAST);
+    double wallX = helper.absoluteVec(new Vec3(WALL_X, 0.0, 0.0)).x;
 
     helper.assertTrue(
         GhastCalls.requestCall(player, helper.getLevel()) == CallResult.STARTED, "call must start");
-    helper.runAfterDelay(
-        BLOCKED_CHECK_TICKS,
+    // The wall reaches the barrier roof: the ghast may rise and slide along it, never cross it.
+    helper.onEachTick(
         () -> {
-          HappyGhast ghast = helper.findOneEntity(EntityTypes.HAPPY_GHAST);
-          double distance = ghast.position().distanceTo(player.position());
-          helper.assertTrue(distance > CALL_REACH, "wall should stop the ghast at " + distance);
-          helper.succeed();
+          assertOutsideBlocks(helper, ghast);
+          double past = ghast.getBoundingBox().maxX - wallX;
+          helper.assertTrue(past <= CONTACT_TOLERANCE, "ghast is " + past + " into the wall");
         });
+    helper.runAfterDelay(BLOCKED_CHECK_TICKS, helper::succeed);
   }
 
   @GameTest(maxTicks = 40)
@@ -433,6 +705,42 @@ public final class AnchorGameTest {
           helper.assertTrue(GhastAnchors.isAnchored(ghast), "ghast must stay anchored");
           helper.succeed();
         });
+  }
+
+  @GameTest(maxTicks = 20)
+  public void longerCallDistanceReachesFarGhast(GameTestHelper helper) {
+    Player player = callerAt(helper, FAR_CALL_OFFSET, LONG_CALL_DISTANCE);
+
+    CallResult result = GhastCalls.requestCall(player, helper.getLevel());
+
+    helper.assertTrue(result == CallResult.STARTED, "200-block call must start, got " + result);
+    helper.succeed();
+  }
+
+  @GameTest(maxTicks = 20)
+  public void shorterCallDistanceIsOutOfRange(GameTestHelper helper) {
+    Player player = callerAt(helper, MID_CALL_OFFSET, SHORT_CALL_DISTANCE);
+
+    CallResult result = GhastCalls.requestCall(player, helper.getLevel());
+
+    helper.assertTrue(result == CallResult.OUT_OF_RANGE, "50-block call must fail, got " + result);
+    helper.succeed();
+  }
+
+  @GameTest(maxTicks = 20)
+  public void longCallGetsLongerTimeout(GameTestHelper helper) {
+    Player player = callerAt(helper, LONGEST_CALL_OFFSET, LONGEST_CALL_DISTANCE);
+    HappyGhast ghast = helper.findOneEntity(EntityTypes.HAPPY_GHAST);
+
+    CallResult result = GhastCalls.requestCall(player, helper.getLevel());
+
+    helper.assertTrue(result == CallResult.STARTED, "400-block call must start, got " + result);
+    GhastCall call = ghast.getAttached(GhastAttachments.CALL);
+    helper.assertTrue(call != null, "started call must be attached");
+    int timeout = call == null ? 0 : call.remainingTicks();
+    helper.assertTrue(
+        timeout >= LONGEST_CALL_MIN_TIMEOUT_TICKS, "400-block call timeout " + timeout);
+    helper.succeed();
   }
 
   @GameTest(maxTicks = 20)
@@ -732,10 +1040,35 @@ public final class AnchorGameTest {
     return false;
   }
 
-  private static Player nearbyCaller(GameTestHelper helper, boolean noclip) {
-    Player player = dismount(helper).rider();
+  /** Overlap beyond the contact tolerance counts as inside blocks. */
+  private static boolean isOutsideBlocks(GameTestHelper helper, HappyGhast ghast) {
+    return helper
+        .getLevel()
+        .noBlockCollision(ghast, ghast.getBoundingBox().deflate(CONTACT_TOLERANCE));
+  }
+
+  private static void assertOutsideBlocks(GameTestHelper helper, HappyGhast ghast) {
+    helper.assertTrue(
+        isOutsideBlocks(helper, ghast), "called ghast overlaps blocks at " + ghast.position());
+  }
+
+  private static RecordingPlayer nearbyCaller(GameTestHelper helper, boolean noclip) {
+    RecordingPlayer player = dismount(helper).rider();
     player.setPos(helper.absoluteVec(NEAR_PLAYER_POSITION));
     ServerGlideSessions.update(player.getUUID(), GlideSettings.DEFAULTS.withNoclipEnabled(noclip));
+    return player;
+  }
+
+  /**
+   * A dismounted rider moved {@code offset} blocks east of the ghast, as an unrestricted player
+   * (singleplayer host policy) whose call distance is {@code callDistance}.
+   */
+  private static Player callerAt(GameTestHelper helper, double offset, double callDistance) {
+    Player player = dismount(helper).rider();
+    player.setPos(helper.absoluteVec(GHAST_POSITION.add(offset, 0.0, 0.0)));
+    ServerGlideSessions.join(player.getUUID(), true);
+    ServerGlideSessions.update(
+        player.getUUID(), GlideSettings.DEFAULTS.withCallDistance(callDistance));
     return player;
   }
 
@@ -780,7 +1113,7 @@ public final class AnchorGameTest {
       GameTestHelper helper, Vec3 position, Consumer<Player> beforeRiding) {
     HappyGhast ghast = helper.spawn(EntityTypes.HAPPY_GHAST, position);
     ghast.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.HARNESS.pick(DyeColor.WHITE)));
-    Player rider = helper.makeMockPlayer(GameType.SURVIVAL);
+    RecordingPlayer rider = new RecordingPlayer(helper.getLevel());
     beforeRiding.accept(rider);
     rider.startRiding(ghast, true, false);
     helper.assertTrue(ghast.getControllingPassenger() == rider, "rider must control the ghast");
@@ -788,7 +1121,45 @@ public final class AnchorGameTest {
     return new Dismounted(ghast, rider);
   }
 
-  private record Dismounted(HappyGhast ghast, Player rider) {}
+  private record Dismounted(HappyGhast ghast, RecordingPlayer rider) {}
+
+  /**
+   * Survival mock player (as {@code GameTestHelper#makeMockPlayer}) that keeps the translation keys
+   * of the action bar messages it is sent.
+   */
+  private static final class RecordingPlayer extends Player {
+    private final List<String> messageKeys = new ArrayList<>();
+
+    private RecordingPlayer(Level level) {
+      super(level, new GameProfile(UUID.randomUUID(), "test-mock-player"));
+    }
+
+    @Override
+    public GameType gameMode() {
+      return GameType.SURVIVAL;
+    }
+
+    @Override
+    public boolean isClientAuthoritative() {
+      return false;
+    }
+
+    @Override
+    public void sendOverlayMessage(Component message) {
+      messageKeys.add(
+          message.getContents() instanceof TranslatableContents translatable
+              ? translatable.getKey()
+              : message.getString());
+    }
+
+    private List<String> messageKeys() {
+      return messageKeys;
+    }
+
+    private String lastMessageKey() {
+      return messageKeys.isEmpty() ? "" : messageKeys.getLast();
+    }
+  }
 
   /** Per-tick yaw bookkeeping for the idle turn assertions. */
   private static final class YawRecorder {

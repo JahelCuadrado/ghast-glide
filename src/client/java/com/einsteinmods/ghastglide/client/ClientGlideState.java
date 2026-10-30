@@ -5,6 +5,7 @@ import com.einsteinmods.ghastglide.client.config.ClientSettingsFile;
 import com.einsteinmods.ghastglide.config.JsonConfigFile;
 import com.einsteinmods.ghastglide.core.FlightInput;
 import com.einsteinmods.ghastglide.core.GlideSettings;
+import com.einsteinmods.ghastglide.core.PotionFlightSpeeds;
 import com.einsteinmods.ghastglide.core.ServerPolicy;
 import com.einsteinmods.ghastglide.core.SettingsResolver;
 import com.einsteinmods.ghastglide.glide.ClientGlideBridge;
@@ -26,6 +27,7 @@ public final class ClientGlideState implements ClientGlideBridge {
   private ClientPreferences preferences;
   private @Nullable ServerPolicy serverPolicy;
   private @Nullable GlideSettings effective;
+  private @Nullable PotionFlightSpeeds potionSpeeds;
   private boolean clientOnlyMode;
 
   public ClientGlideState(JsonConfigFile<ClientSettingsFile> file) {
@@ -83,6 +85,7 @@ public final class ClientGlideState implements ClientGlideBridge {
     clientOnlyMode = false;
     serverPolicy = null;
     effective = null;
+    potionSpeeds = null;
   }
 
   /**
@@ -103,11 +106,17 @@ public final class ClientGlideState implements ClientGlideBridge {
 
   private void recomputeEffective() {
     effective = serverPolicy == null ? null : SettingsResolver.effective(requested, serverPolicy);
+    potionSpeeds = serverPolicy == null ? null : PotionFlightSpeeds.of(requested, serverPolicy);
   }
 
   @Override
   public @Nullable GlideSettings effectiveSettings(Player rider) {
     return rider instanceof LocalPlayer ? effective : null;
+  }
+
+  @Override
+  public @Nullable PotionFlightSpeeds potionSpeeds(Player rider) {
+    return rider instanceof LocalPlayer ? potionSpeeds : null;
   }
 
   @Override

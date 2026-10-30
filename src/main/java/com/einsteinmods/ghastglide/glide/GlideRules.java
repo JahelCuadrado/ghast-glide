@@ -1,10 +1,12 @@
 package com.einsteinmods.ghastglide.glide;
 
 import com.einsteinmods.ghastglide.anchor.GhastAnchors;
-import com.einsteinmods.ghastglide.anchor.GhastCalls;
 import com.einsteinmods.ghastglide.core.ControlScheme;
 import com.einsteinmods.ghastglide.core.FlightInput;
 import com.einsteinmods.ghastglide.core.GlideSettings;
+import com.einsteinmods.ghastglide.core.PotionFlightSpeeds;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.happyghast.HappyGhast;
 import net.minecraft.world.entity.player.Player;
@@ -32,14 +34,50 @@ public final class GlideRules {
   }
 
   /**
-   * Gliding with noclip, flying to a caller that has noclip, or getting unstuck after a dismount
-   * (the last two server only).
+   * The settings {@code rider} flies {@code ghast} with this tick: {@code settings}, or with "Speed
+   * from potions" the speeds of the Speed effect in force. Controlling client only, like the flight
+   * itself; vanilla sends the rider the effects of their vehicle ({@code ServerPlayer#startRiding},
+   * {@code LivingEntity#sendEffectToPassengers}). Cost: one boolean test, plus one or two effect
+   * lookups per tick for a ghast flown with the option on.
+   */
+  public static GlideSettings flightSettings(
+      HappyGhast ghast, Player rider, GlideSettings settings) {
+    if (!settings.speedFromPotions()) {
+      return settings;
+    }
+    PotionFlightSpeeds speeds = clientBridge.potionSpeeds(rider);
+    return speeds == null
+        ? settings
+        : speeds.forAmplifier(speedAmplifier(ghast, rider, settings.beaconCountsForSpeed()));
+  }
+
+  /**
+   * Strongest Speed amplifier that counts, or {@link PotionFlightSpeeds#NO_EFFECT}: the effect on
+   * {@code ghast} and, with {@code beaconCounts}, a beacon's on {@code rider}. Vanilla beacons only
+   * affect players, with ambient effects ({@code BeaconBlockEntity#applyEffects}), which is how
+   * they are told from a potion the rider drank. Vanilla Speed itself never changes how a Happy
+   * Ghast flies: it only modifies {@code MOVEMENT_SPEED}, and {@code HappyGhast#travel} reads
+   * {@code FLYING_SPEED}.
+   */
+  public static int speedAmplifier(HappyGhast ghast, Player rider, boolean beaconCounts) {
+    MobEffectInstance onGhast = ghast.getEffect(MobEffects.SPEED);
+    int amplifier = onGhast == null ? PotionFlightSpeeds.NO_EFFECT : onGhast.getAmplifier();
+    if (beaconCounts) {
+      MobEffectInstance onRider = rider.getEffect(MobEffects.SPEED);
+      if (onRider != null && onRider.isAmbient()) {
+        amplifier = Math.max(amplifier, onRider.getAmplifier());
+      }
+    }
+    return amplifier;
+  }
+
+  /**
+   * Gliding with noclip, or getting unstuck after a dismount or before a call (server only). A
+   * call's own flight never passes through blocks, whatever the caller's noclip setting.
    */
   public static boolean isNoclipActive(HappyGhast ghast) {
     GlideSettings settings = activeSettings(ghast);
-    return (settings != null && settings.noclipEnabled())
-        || GhastCalls.isNoclipCall(ghast)
-        || GhastAnchors.isGettingUnstuck(ghast);
+    return (settings != null && settings.noclipEnabled()) || GhastAnchors.isGettingUnstuck(ghast);
   }
 
   /**

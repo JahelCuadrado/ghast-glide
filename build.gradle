@@ -39,13 +39,14 @@ fabricApi {
 	}
 }
 
-// Client GameTests open a real game window: start it muted. The run directory is cleared before
-// each run (deleteGameTestRunDir), so the option is written right before launch.
+// Client GameTests open a real game window: start it muted and capped at 30 FPS (the machine is
+// shared). The run directory is cleared before each run (deleteGameTestRunDir), so the options are
+// written right before launch.
 tasks.named("runClientGameTest") {
 	def optionsFile = file("build/run/clientGameTest/options.txt")
 	doFirst {
 		optionsFile.parentFile.mkdirs()
-		optionsFile.text = "soundCategory_master:0.0\n"
+		optionsFile.text = "soundCategory_master:0.0\nmaxFps:30\n"
 	}
 }
 

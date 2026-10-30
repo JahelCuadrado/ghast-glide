@@ -20,7 +20,8 @@ public final class GlideMovement {
   private GlideMovement() {}
 
   /** Replaces HappyGhast#travel with creative flight. Runs only on the controlling client. */
-  public static void travel(HappyGhast ghast, Player rider, GlideSettings settings) {
+  public static void travel(HappyGhast ghast, Player rider, GlideSettings effective) {
+    GlideSettings settings = GlideRules.flightSettings(ghast, rider, effective);
     Vec3 current = ghast.getDeltaMovement();
     Motion currentMotion = new Motion(current.x, current.y, current.z);
     FlightInput input = GlideRules.input(rider);

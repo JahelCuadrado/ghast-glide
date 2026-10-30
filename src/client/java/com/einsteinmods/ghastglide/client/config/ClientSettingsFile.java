@@ -37,6 +37,13 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>{@code controlScheme} needs no schema bump: older files lack it, and a missing or an unknown
  * scheme (Gson reads both as null) becomes the default ({@code MOD}).
+ *
+ * <p>{@code callDistance} needs no schema bump either: older files lack it and Gson reads the boxed
+ * value as null, which loads as 100 blocks, its default.
+ *
+ * <p>{@code callWithHorn}, {@code speedFromPotions} and {@code beaconCountsForSpeed} need no schema
+ * bump either: older files lack them and Gson reads the boxed values as null, which load as {@code
+ * false}, their default.
  */
 public record ClientSettingsFile(
     int schemaVersion,
@@ -55,7 +62,11 @@ public record ClientSettingsFile(
     @Nullable Boolean mineAtNormalSpeed,
     @Nullable Boolean passThroughEntities,
     @Nullable FirstPersonVisibility ghastFirstPerson,
-    @Nullable FirstPersonVisibility cargoFirstPerson) {
+    @Nullable FirstPersonVisibility cargoFirstPerson,
+    @Nullable Double callDistance,
+    @Nullable Boolean callWithHorn,
+    @Nullable Boolean speedFromPotions,
+    @Nullable Boolean beaconCountsForSpeed) {
   public static final int CURRENT_SCHEMA_VERSION = 10;
   public static final String FILE_NAME = "ghastglide.json";
 
@@ -89,7 +100,11 @@ public record ClientSettingsFile(
         settings.mineAtNormalSpeed(),
         settings.passThroughEntities(),
         preferences.ghastFirstPerson(),
-        preferences.cargoFirstPerson());
+        preferences.cargoFirstPerson(),
+        settings.callDistance(),
+        settings.callWithHorn(),
+        settings.speedFromPotions(),
+        settings.beaconCountsForSpeed());
   }
 
   /**
@@ -117,7 +132,15 @@ public record ClientSettingsFile(
                     : mineAtNormalSpeed,
                 passThroughEntities == null
                     ? GlideSettings.DEFAULTS.passThroughEntities()
-                    : passThroughEntities)
+                    : passThroughEntities,
+                callDistance == null ? GlideSettings.DEFAULTS.callDistance() : callDistance,
+                callWithHorn == null ? GlideSettings.DEFAULTS.callWithHorn() : callWithHorn,
+                speedFromPotions == null
+                    ? GlideSettings.DEFAULTS.speedFromPotions()
+                    : speedFromPotions,
+                beaconCountsForSpeed == null
+                    ? GlideSettings.DEFAULTS.beaconCountsForSpeed()
+                    : beaconCountsForSpeed)
             .sanitized();
     if (schemaVersion < PRESET_SCHEMA_VERSION || preset == null) {
       return stored;

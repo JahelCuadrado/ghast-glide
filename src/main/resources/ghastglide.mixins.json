@@ -13,6 +13,7 @@
     "HappyGhastLightMixin",
     "HappyGhastLookControlMixin",
     "HappyGhastMixin",
+    "InstrumentItemMixin",
     "LivingEntityMixin",
     "PlayerMixin",
     "ServerGamePacketListenerImplMixin",

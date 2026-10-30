@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class ClientSettingsFileTest {
+  private static final double LONG_CALL_DISTANCE = 300.0;
+
   private static final String SCHEMA_1_JSON =
       """
       {
@@ -235,7 +237,11 @@ class ClientSettingsFileTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     GlideSettings settings = load(directory, schemaTwo(custom)).toSettings();
 
@@ -270,7 +276,11 @@ class ClientSettingsFileTest {
             true,
             false,
             true,
-            true),
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false),
         settings);
   }
 
@@ -296,7 +306,11 @@ class ClientSettingsFileTest {
             true,
             false,
             true,
-            true),
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false),
         settings);
     assertEquals(GlideSettings.DEFAULT_ACCELERATION_SECONDS, settings.accelerationSeconds());
   }
@@ -318,7 +332,11 @@ class ClientSettingsFileTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     file.save(ClientSettingsFile.from(saved, ClientPreferences.DEFAULTS));
 
@@ -345,7 +363,11 @@ class ClientSettingsFileTest {
                   true,
                   false,
                   true,
-                  true));
+                  true,
+                  GlideSettings.DEFAULT_CALL_DISTANCE,
+                  false,
+                  false,
+                  false));
       file.save(ClientSettingsFile.from(saved, ClientPreferences.DEFAULTS));
 
       ClientSettingsFile loaded = file.load();
@@ -582,5 +604,46 @@ class ClientSettingsFileTest {
     assertEquals(
         new ClientPreferences(FirstPersonVisibility.NORMAL, FirstPersonVisibility.SEMI_TRANSPARENT),
         preferences);
+  }
+
+  @Test
+  void missingCallDistanceLoadsDefault(@TempDir Path directory) throws IOException {
+    assertEquals(
+        GlideSettings.DEFAULT_CALL_DISTANCE,
+        load(directory, SCHEMA_8_JSON).toSettings().callDistance());
+  }
+
+  @Test
+  void roundTripKeepsCallDistance(@TempDir Path directory) {
+    Path path = directory.resolve(ClientSettingsFile.FILE_NAME);
+    JsonConfigFile<ClientSettingsFile> file =
+        new JsonConfigFile<>(path, ClientSettingsFile.class, ClientSettingsFile.DEFAULTS);
+    GlideSettings saved = GlideSettings.DEFAULTS.withCallDistance(LONG_CALL_DISTANCE);
+
+    file.save(ClientSettingsFile.from(saved, ClientPreferences.DEFAULTS));
+
+    assertEquals(saved, file.load().toSettings());
+  }
+
+  @Test
+  void hornAndPotionOptionsDefaultToOffInOlderFiles(@TempDir Path directory) throws IOException {
+    GlideSettings settings = load(directory, SCHEMA_8_JSON).toSettings();
+
+    assertFalse(settings.callWithHorn());
+    assertFalse(settings.speedFromPotions());
+    assertFalse(settings.beaconCountsForSpeed());
+  }
+
+  @Test
+  void hornAndPotionOptionsSurviveTheFile() {
+    GlideSettings settings =
+        GlideSettings.DEFAULTS
+            .withCallWithHorn(true)
+            .withSpeedFromPotions(true)
+            .withBeaconCountsForSpeed(true)
+            .withLeaveMode(LeaveMode.WANDER);
+
+    assertEquals(
+        settings, ClientSettingsFile.from(settings, ClientPreferences.DEFAULTS).toSettings());
   }
 }

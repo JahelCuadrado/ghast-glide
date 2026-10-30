@@ -15,10 +15,12 @@ public record ServerPolicyPayload(ServerPolicy policy) implements CustomPacketPa
           (buffer, payload) -> {
             buffer.writeBoolean(payload.policy().allowNoclip());
             buffer.writeDouble(payload.policy().maxSpeedMultiplier());
+            buffer.writeDouble(payload.policy().maxCallDistance());
           },
           buffer ->
               new ServerPolicyPayload(
-                  new ServerPolicy(buffer.readBoolean(), buffer.readDouble()).sanitized()));
+                  new ServerPolicy(buffer.readBoolean(), buffer.readDouble(), buffer.readDouble())
+                      .sanitized()));
 
   @Override
   public Type<ServerPolicyPayload> type() {

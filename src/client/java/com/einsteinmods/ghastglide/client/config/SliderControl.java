@@ -1,6 +1,7 @@
 package com.einsteinmods.ghastglide.client.config;
 
 import java.util.function.Consumer;
+import java.util.function.DoubleFunction;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -11,13 +12,10 @@ import net.minecraft.util.Mth;
 /**
  * Decimal row in the style of YACL's slider controller: shows the value, and while hovered or
  * focused a thin track with a thumb appears on the right. Dragging, clicking the track or the arrow
- * keys change the value in steps of 0.1; values set by code (a preset) are kept exact, so a
- * preset's speeds survive Save untouched.
+ * keys change the value in steps of {@code 1 / stepsPerUnit}; values set by code (a preset) are
+ * kept exact, so a preset's speeds survive Save untouched.
  */
 final class SliderControl extends OptionControl<Double> {
-  /** Slider steps per unit: 0.1 per step. */
-  private static final double STEPS_PER_UNIT = 10.0;
-
   private static final int THUMB_WIDTH = 4;
   private static final int TRACK_HEIGHT = 10;
   private static final int VALUE_GAP = 6;
@@ -28,7 +26,8 @@ final class SliderControl extends OptionControl<Double> {
   private final Component description;
   private final double min;
   private final double max;
-  private final String valueFormat;
+  private final double stepsPerUnit;
+  private final DoubleFunction<Component> valueText;
   private boolean dragging;
 
   SliderControl(
@@ -37,7 +36,8 @@ final class SliderControl extends OptionControl<Double> {
       Component description,
       double min,
       double max,
-      String valueFormat,
+      double stepsPerUnit,
+      DoubleFunction<Component> valueText,
       double initial,
       double defaultValue,
       Consumer<Double> onPlayerChange) {
@@ -45,7 +45,8 @@ final class SliderControl extends OptionControl<Double> {
     this.description = description;
     this.min = min;
     this.max = max;
-    this.valueFormat = valueFormat;
+    this.stepsPerUnit = stepsPerUnit;
+    this.valueText = valueText;
   }
 
   @Override
@@ -55,7 +56,7 @@ final class SliderControl extends OptionControl<Double> {
 
   @Override
   protected Component valueText() {
-    return Component.literal(String.format(valueFormat, get()));
+    return valueText.apply(get());
   }
 
   @Override
@@ -110,7 +111,7 @@ final class SliderControl extends OptionControl<Double> {
   @Override
   public boolean keyPressed(KeyEvent event) {
     if (event.isLeft() || event.isRight()) {
-      double step = (event.isLeft() ? -1.0 : 1.0) / STEPS_PER_UNIT;
+      double step = (event.isLeft() ? -1.0 : 1.0) / stepsPerUnit;
       setByPlayer(snap(get() + step));
       return true;
     }
@@ -147,6 +148,6 @@ final class SliderControl extends OptionControl<Double> {
   }
 
   private double snap(double raw) {
-    return Mth.clamp(Math.round(raw * STEPS_PER_UNIT) / STEPS_PER_UNIT, min, max);
+    return Mth.clamp(Math.round(raw * stepsPerUnit) / stepsPerUnit, min, max);
   }
 }

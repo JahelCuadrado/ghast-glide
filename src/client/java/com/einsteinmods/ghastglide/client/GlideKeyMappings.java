@@ -55,6 +55,11 @@ public final class GlideKeyMappings {
     return dismount;
   }
 
+  /** The call key; it does nothing while the player calls with a goat horn. */
+  public KeyMapping callGhast() {
+    return callGhast;
+  }
+
   public void onClientTick(Minecraft minecraft) {
     while (dismount.consumeClick()) {
       // Servers without the mod have no handler; vanilla sneak dismounts there.
@@ -68,7 +73,10 @@ public final class GlideKeyMappings {
       toggleNoclip(minecraft);
     }
     while (callGhast.consumeClick()) {
-      if (minecraft.player != null && ClientPlayNetworking.canSend(CallGhastPayload.TYPE)) {
+      // The server ignores it too: it decides from the settings it holds.
+      if (minecraft.player != null
+          && !state.requested().callWithHorn()
+          && ClientPlayNetworking.canSend(CallGhastPayload.TYPE)) {
         ClientPlayNetworking.send(CallGhastPayload.INSTANCE);
       }
     }

@@ -27,6 +27,10 @@ public record GlideSettingsPayload(GlideSettings settings) implements CustomPack
             buffer.writeBoolean(value.buildThroughGhast());
             buffer.writeBoolean(value.mineAtNormalSpeed());
             buffer.writeBoolean(value.passThroughEntities());
+            buffer.writeDouble(value.callDistance());
+            buffer.writeBoolean(value.callWithHorn());
+            buffer.writeBoolean(value.speedFromPotions());
+            buffer.writeBoolean(value.beaconCountsForSpeed());
           },
           buffer ->
               new GlideSettingsPayload(
@@ -39,6 +43,10 @@ public record GlideSettingsPayload(GlideSettings settings) implements CustomPack
                           LeaveMode.fromId(buffer.readByte()),
                           ControlScheme.fromId(buffer.readByte()),
                           buffer.readBoolean(),
+                          buffer.readBoolean(),
+                          buffer.readBoolean(),
+                          buffer.readBoolean(),
+                          buffer.readDouble(),
                           buffer.readBoolean(),
                           buffer.readBoolean(),
                           buffer.readBoolean())

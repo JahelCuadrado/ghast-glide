@@ -23,7 +23,11 @@ class SettingsResolverTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     GlideSettings effective = SettingsResolver.effective(requested, ServerPolicy.UNRESTRICTED);
 
@@ -44,8 +48,12 @@ class SettingsResolverTest {
             true,
             false,
             true,
-            true);
-    ServerPolicy policy = new ServerPolicy(true, 12.0);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
+    ServerPolicy policy = new ServerPolicy(true, 12.0, GlideSettings.DEFAULT_CALL_DISTANCE);
 
     GlideSettings effective = SettingsResolver.effective(requested, policy);
 
@@ -61,7 +69,10 @@ class SettingsResolverTest {
       GlideSettings requested = GlideSettings.DEFAULTS.withLeaveMode(mode);
 
       assertEquals(
-          mode, SettingsResolver.effective(requested, new ServerPolicy(false, 1.0)).leaveMode());
+          mode,
+          SettingsResolver.effective(
+                  requested, new ServerPolicy(false, 1.0, GlideSettings.DEFAULT_CALL_DISTANCE))
+              .leaveMode());
       assertEquals(
           mode, SettingsResolver.effective(requested, ServerPolicy.WITHOUT_SERVER_MOD).leaveMode());
     }
@@ -86,7 +97,9 @@ class SettingsResolverTest {
   @Test
   void policyCanDisableNoclip() {
     GlideSettings effective =
-        SettingsResolver.effective(GlideSettings.DEFAULTS, new ServerPolicy(false, 15.0));
+        SettingsResolver.effective(
+            GlideSettings.DEFAULTS,
+            new ServerPolicy(false, 15.0, GlideSettings.DEFAULT_CALL_DISTANCE));
 
     assertFalse(effective.noclipEnabled());
   }
@@ -105,7 +118,11 @@ class SettingsResolverTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     GlideSettings effective = SettingsResolver.effective(requested, ServerPolicy.UNRESTRICTED);
 
@@ -130,7 +147,11 @@ class SettingsResolverTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     GlideSettings effective =
         SettingsResolver.effective(requested, ServerPolicy.WITHOUT_SERVER_MOD);
@@ -141,5 +162,25 @@ class SettingsResolverTest {
     assertEquals(cap / 10.0, effective.sprintMultiplier(), EPSILON);
     assertEquals(GlideSettings.MAX_SPEED_MULTIPLIER, effective.verticalMultiplier(), EPSILON);
     assertTrue(effective.horizontalMultiplier() * effective.sprintMultiplier() <= cap + EPSILON);
+  }
+
+  @Test
+  void policyCapsCallDistance() {
+    GlideSettings requested = GlideSettings.DEFAULTS.withCallDistance(300.0);
+
+    assertEquals(
+        ServerPolicy.DEDICATED_DEFAULTS.maxCallDistance(),
+        SettingsResolver.effective(requested, ServerPolicy.DEDICATED_DEFAULTS).callDistance());
+    assertEquals(
+        300.0, SettingsResolver.effective(requested, ServerPolicy.UNRESTRICTED).callDistance());
+  }
+
+  @Test
+  void callDistanceBelowTheCapIsKept() {
+    GlideSettings requested = GlideSettings.DEFAULTS.withCallDistance(50.0);
+
+    assertEquals(
+        50.0,
+        SettingsResolver.effective(requested, ServerPolicy.DEDICATED_DEFAULTS).callDistance());
   }
 }

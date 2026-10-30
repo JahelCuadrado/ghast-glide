@@ -23,7 +23,11 @@ class GlideSettingsTest {
                 true,
                 false,
                 true,
-                true)
+                true,
+                GlideSettings.DEFAULT_CALL_DISTANCE,
+                false,
+                false,
+                false)
             .sanitized();
 
     assertEquals(GlideSettings.MAX_SPEED_MULTIPLIER, result.horizontalMultiplier());
@@ -47,7 +51,11 @@ class GlideSettingsTest {
                   true,
                   false,
                   true,
-                  true)
+                  true,
+                  GlideSettings.DEFAULT_CALL_DISTANCE,
+                  false,
+                  false,
+                  false)
               .sanitized();
 
       assertEquals(GlideSettings.DEFAULT_ACCELERATION_SECONDS, result.accelerationSeconds());
@@ -101,9 +109,27 @@ class GlideSettingsTest {
                 true,
                 false,
                 true,
-                true)
+                true,
+                GlideSettings.DEFAULT_CALL_DISTANCE,
+                false,
+                false,
+                false)
             .sanitized();
 
     assertEquals(GlideSettings.MIN_ACCELERATION_SECONDS, result.accelerationSeconds());
+  }
+
+  @Test
+  void callDistanceIsClampedToItsRangeAndNanFallsBackToDefault() {
+    assertEquals(
+        GlideSettings.MIN_CALL_DISTANCE,
+        GlideSettings.DEFAULTS.withCallDistance(1.0).sanitized().callDistance());
+    assertEquals(
+        GlideSettings.MAX_CALL_DISTANCE,
+        GlideSettings.DEFAULTS.withCallDistance(5000.0).sanitized().callDistance());
+    assertEquals(
+        GlideSettings.DEFAULT_CALL_DISTANCE,
+        GlideSettings.DEFAULTS.withCallDistance(Double.NaN).sanitized().callDistance());
+    assertEquals(GlideSettings.DEFAULT_CALL_DISTANCE, GlideSettings.DEFAULTS.callDistance());
   }
 }

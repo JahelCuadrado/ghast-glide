@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 class GlideSettingsPayloadTest {
   private static final int UNKNOWN_LEAVE_MODE_ID = 99;
   private static final int UNKNOWN_CONTROL_SCHEME_ID = 99;
+  private static final double LONG_CALL_DISTANCE = 300.0;
 
   private static GlideSettings roundTrip(GlideSettings settings) {
     RegistryFriendlyByteBuf buffer =
@@ -73,6 +74,41 @@ class GlideSettingsPayloadTest {
   }
 
   @Test
+  void roundTripKeepsCallDistance() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withCallDistance(LONG_CALL_DISTANCE);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
+  void roundTripKeepsCallWithHorn() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withCallWithHorn(true);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
+  void roundTripKeepsSpeedFromPotions() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withSpeedFromPotions(true);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
+  void roundTripKeepsBeaconCountsForSpeed() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withBeaconCountsForSpeed(true);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
+  void roundTripKeepsWanderLeaveMode() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withLeaveMode(LeaveMode.WANDER);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
   void unknownLeaveModeAndControlSchemeIdsDecodeAsDefault() {
     RegistryFriendlyByteBuf buffer =
         new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
@@ -88,6 +124,10 @@ class GlideSettingsPayloadTest {
     buffer.writeBoolean(defaults.buildThroughGhast());
     buffer.writeBoolean(defaults.mineAtNormalSpeed());
     buffer.writeBoolean(defaults.passThroughEntities());
+    buffer.writeDouble(defaults.callDistance());
+    buffer.writeBoolean(defaults.callWithHorn());
+    buffer.writeBoolean(defaults.speedFromPotions());
+    buffer.writeBoolean(defaults.beaconCountsForSpeed());
 
     GlideSettings decoded = GlideSettingsPayload.CODEC.decode(buffer).settings();
     assertEquals(LeaveMode.DEFAULT, decoded.leaveMode());

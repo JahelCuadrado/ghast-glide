@@ -23,7 +23,7 @@ public final class GhastAnchors {
     return ghast.hasAttached(GhastAttachments.ANCHORED);
   }
 
-  /** True while a dismounted ghast moves out of blocks or water (server only). */
+  /** True while a dismounted or called ghast moves out of blocks or water (server only). */
   public static boolean isGettingUnstuck(HappyGhast ghast) {
     return DismountUnstuck.isMoving(ghast);
   }
@@ -98,10 +98,15 @@ public final class GhastAnchors {
 
   public static void tick(HappyGhast ghast) {
     if (!isAnchored(ghast)) {
+      resumeAfterLeash(ghast);
       return;
     }
-    if (ghast.isVehicle() || ghast.isLeashed()) {
+    if (ghast.isVehicle()) {
       release(ghast);
+      return;
+    }
+    if (ghast.isLeashed()) {
+      suspendWhileLeashed(ghast);
       return;
     }
     ((StillGhast) ghast).ghastglide$setStillTimeout(STILL_TIMEOUT_TICKS);
@@ -135,11 +140,27 @@ public final class GhastAnchors {
 
   /** Vanilla's still timeout then runs out on its own, so the ghast resumes wandering. */
   static void release(HappyGhast ghast) {
+    suspendWhileLeashed(ghast);
+    ghast.removeAttached(GhastAttachments.ANCHOR_REST);
+  }
+
+  /**
+   * A leash takes the ghast from the anchor, but only for a while: the anchor ends and only {@link
+   * GhastAttachments#ANCHOR_REST} stays, which {@link #resumeAfterLeash} reads for the leave mode.
+   */
+  private static void suspendWhileLeashed(HappyGhast ghast) {
     ghast.removeAttached(GhastAttachments.ANCHORED);
     ghast.removeAttached(GhastAttachments.CALL);
     ghast.removeAttached(GhastAttachments.UNSTUCK_PENDING);
     ghast.removeAttached(GhastAttachments.UNSTUCK);
-    ghast.removeAttached(GhastAttachments.ANCHOR_REST);
     ghast.removeAttached(GhastAttachments.IDLE_DRIFT);
+  }
+
+  /** Once untied, a ghast whose leash suspended its anchor anchors there with the same mode. */
+  private static void resumeAfterLeash(HappyGhast ghast) {
+    AnchorRest rest = ghast.getAttached(GhastAttachments.ANCHOR_REST);
+    if (rest != null && !ghast.isLeashed()) {
+      anchor(ghast, rest.leaveMode());
+    }
   }
 }

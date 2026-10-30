@@ -35,7 +35,7 @@ public final class GlideNetworking {
 
     ServerPlayNetworking.registerGlobalReceiver(
         CallGhastPayload.TYPE,
-        (payload, context) -> GhastCalls.requestCall(context.player(), context.player().level()));
+        (payload, context) -> GhastCalls.onCallKey(context.player(), context.player().level()));
 
     ServerPlayConnectionEvents.JOIN.register(
         (handler, sender, server) -> {

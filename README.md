@@ -19,13 +19,17 @@ Fabric mod for Minecraft 26.3.
 - **Balanced speed:** faster than a vanilla Happy Ghast, but much slower than elytra, so it is a
   building tool, not a replacement. Pick a preset (Vanilla, Calm, Recommended, Fast, Creative) or
   tune your own.
-- **Call your ghast:** press a key (`G` by default) and it flies back, stopping a few blocks away.
+- **Call your ghast:** press a key (`G` by default) and it flies back high above the ground, then
+  glides down a few blocks from you. Choose how far away it still hears you (100 blocks by default,
+  up to 512), or call it with any goat horn instead (optional).
 - **Hang a boat from it:** right-click your ghast with a boat and a lead in your inventory to carry
   friends or mobs underneath.
 - **Build through your ghast** (optional): place blocks where its body is while you ride.
+- **Speed from potions** (optional): instead of a preset, your ghast flies at vanilla speed until
+  you splash it with a Speed potion, and beacons can count too.
 - **Vanilla controls option:** fly the base-game way if you prefer, keeping every other feature.
-- **Leave it how you like:** when you get off, it floats around naturally, stays completely still
-  or wanders like vanilla. Your choice.
+- **Leave it how you like:** when you get off, it floats around naturally, roams up to 30 blocks
+  while staying within reach, stays completely still or wanders like vanilla. Your choice.
 - **Easy dismount:** `Left Alt` gets you off, since Sneak is used to descend. Every key can be
   changed.
 - **Clear view while you build:** choose how your ghast and its cargo (hanging boats, whoever sits
@@ -40,11 +44,11 @@ Fabric mod for Minecraft 26.3.
 
 Install it on both client and server for the full experience (singleplayer works out of the box).
 On servers without the mod you still get the creative-style flight controls, without passing
-through blocks. Server owners can limit speed and block pass-through for other players in
+through blocks. Server owners can limit speed, block pass-through and call distance for other players in
 `config/ghastglide-server.json` (the singleplayer/LAN host is never limited):
 
 ```json
-{ "schemaVersion": 1, "allowNoclip": true, "maxSpeedMultiplier": 15.0 }
+{ "schemaVersion": 1, "allowNoclip": true, "maxSpeedMultiplier": 15.0, "maxCallDistance": 100.0 }
 ```
 
 ## Development

@@ -17,6 +17,14 @@ package com.einsteinmods.ghastglide.core;
  *     divides mining speed by 5 off the ground, and passengers are never on the ground)
  * @param passThroughEntities whether the ghast this player flies neither collides with nor pushes
  *     other entities (boats, mobs, other ghasts)
+ * @param callDistance farthest distance, in blocks, from which this player's last-ridden ghast
+ *     answers a call (the server policy may lower it)
+ * @param callWithHorn whether any goat horn this player plays calls their ghast, instead of the
+ *     call key
+ * @param speedFromPotions whether the ghast this player flies takes its speeds from the Speed
+ *     effect on it instead of the speed fields above (see {@link PotionFlightSpeeds})
+ * @param beaconCountsForSpeed whether, with {@code speedFromPotions}, a beacon's Speed effect on
+ *     this player counts like one on the ghast
  */
 public record GlideSettings(
     double horizontalMultiplier,
@@ -29,7 +37,11 @@ public record GlideSettings(
     boolean hangBoatWithClick,
     boolean buildThroughGhast,
     boolean mineAtNormalSpeed,
-    boolean passThroughEntities) {
+    boolean passThroughEntities,
+    double callDistance,
+    boolean callWithHorn,
+    boolean speedFromPotions,
+    boolean beaconCountsForSpeed) {
 
   public static final double MIN_SPEED_MULTIPLIER = 0.1;
   public static final double MAX_SPEED_MULTIPLIER = 10.0;
@@ -51,6 +63,12 @@ public record GlideSettings(
 
   public static final double DEFAULT_ACCELERATION_SECONDS = 2.0;
 
+  public static final double MIN_CALL_DISTANCE = 16.0;
+  public static final double MAX_CALL_DISTANCE = 512.0;
+
+  /** The fixed call distance before it was configurable: existing players keep it. */
+  public static final double DEFAULT_CALL_DISTANCE = 100.0;
+
   public static final GlideSettings DEFAULTS =
       new GlideSettings(
           DEFAULT_HORIZONTAL_MULTIPLIER,
@@ -63,7 +81,11 @@ public record GlideSettings(
           true,
           false,
           true,
-          true);
+          true,
+          DEFAULT_CALL_DISTANCE,
+          false,
+          false,
+          false);
 
   /**
    * Returns a copy with every value forced into its allowed range (NaN falls back to default). A
@@ -100,7 +122,11 @@ public record GlideSettings(
         hangBoatWithClick,
         buildThroughGhast,
         mineAtNormalSpeed,
-        passThroughEntities);
+        passThroughEntities,
+        clamp(callDistance, MIN_CALL_DISTANCE, MAX_CALL_DISTANCE, DEFAULTS.callDistance),
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
   }
 
   public GlideSettings withNoclipEnabled(boolean enabled) {
@@ -115,7 +141,11 @@ public record GlideSettings(
         hangBoatWithClick,
         buildThroughGhast,
         mineAtNormalSpeed,
-        passThroughEntities);
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
   }
 
   public GlideSettings withLeaveMode(LeaveMode mode) {
@@ -130,7 +160,11 @@ public record GlideSettings(
         hangBoatWithClick,
         buildThroughGhast,
         mineAtNormalSpeed,
-        passThroughEntities);
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
   }
 
   public GlideSettings withControlScheme(ControlScheme scheme) {
@@ -145,7 +179,11 @@ public record GlideSettings(
         hangBoatWithClick,
         buildThroughGhast,
         mineAtNormalSpeed,
-        passThroughEntities);
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
   }
 
   public GlideSettings withHangBoatWithClick(boolean enabled) {
@@ -160,7 +198,11 @@ public record GlideSettings(
         enabled,
         buildThroughGhast,
         mineAtNormalSpeed,
-        passThroughEntities);
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
   }
 
   public GlideSettings withBuildThroughGhast(boolean enabled) {
@@ -175,7 +217,11 @@ public record GlideSettings(
         hangBoatWithClick,
         enabled,
         mineAtNormalSpeed,
-        passThroughEntities);
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
   }
 
   public GlideSettings withMineAtNormalSpeed(boolean enabled) {
@@ -190,7 +236,11 @@ public record GlideSettings(
         hangBoatWithClick,
         buildThroughGhast,
         enabled,
-        passThroughEntities);
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
   }
 
   public GlideSettings withPassThroughEntities(boolean enabled) {
@@ -205,6 +255,86 @@ public record GlideSettings(
         hangBoatWithClick,
         buildThroughGhast,
         mineAtNormalSpeed,
+        enabled,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
+  }
+
+  public GlideSettings withCallDistance(double distance) {
+    return new GlideSettings(
+        horizontalMultiplier,
+        verticalMultiplier,
+        sprintMultiplier,
+        accelerationSeconds,
+        noclipEnabled,
+        leaveMode,
+        controlScheme,
+        hangBoatWithClick,
+        buildThroughGhast,
+        mineAtNormalSpeed,
+        passThroughEntities,
+        distance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed);
+  }
+
+  public GlideSettings withCallWithHorn(boolean enabled) {
+    return new GlideSettings(
+        horizontalMultiplier,
+        verticalMultiplier,
+        sprintMultiplier,
+        accelerationSeconds,
+        noclipEnabled,
+        leaveMode,
+        controlScheme,
+        hangBoatWithClick,
+        buildThroughGhast,
+        mineAtNormalSpeed,
+        passThroughEntities,
+        callDistance,
+        enabled,
+        speedFromPotions,
+        beaconCountsForSpeed);
+  }
+
+  public GlideSettings withSpeedFromPotions(boolean enabled) {
+    return new GlideSettings(
+        horizontalMultiplier,
+        verticalMultiplier,
+        sprintMultiplier,
+        accelerationSeconds,
+        noclipEnabled,
+        leaveMode,
+        controlScheme,
+        hangBoatWithClick,
+        buildThroughGhast,
+        mineAtNormalSpeed,
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        enabled,
+        beaconCountsForSpeed);
+  }
+
+  public GlideSettings withBeaconCountsForSpeed(boolean enabled) {
+    return new GlideSettings(
+        horizontalMultiplier,
+        verticalMultiplier,
+        sprintMultiplier,
+        accelerationSeconds,
+        noclipEnabled,
+        leaveMode,
+        controlScheme,
+        hangBoatWithClick,
+        buildThroughGhast,
+        mineAtNormalSpeed,
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
         enabled);
   }
 

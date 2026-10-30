@@ -12,10 +12,13 @@ public sealed interface IdleDriftPhase {
   /** Floating still until {@code endTick}. */
   record Pause(long endTick) implements IdleDriftPhase {}
 
-  /** Gliding to {@code target}; {@code speed} is the speed left after last tick's drag. */
-  record Glide(Vec3 target, double speed, long endTick) implements IdleDriftPhase {
+  /**
+   * Gliding to {@code target} at up to {@code topSpeed}; {@code speed} is the speed left after last
+   * tick's drag.
+   */
+  record Glide(Vec3 target, double speed, double topSpeed, long endTick) implements IdleDriftPhase {
     Glide advanced(double nextSpeed) {
-      return new Glide(target, nextSpeed, endTick);
+      return new Glide(target, nextSpeed, topSpeed, endTick);
     }
   }
 

@@ -93,7 +93,11 @@ final class DismountUnstuck {
 
   private DismountUnstuck() {}
 
-  /** Marks the (already anchored) ghast to move once free of players if it is stuck. */
+  /**
+   * Marks the (already anchored) ghast to move once free of players if it is stuck: after a
+   * dismount and when it is called ({@link GhastCalls#call}, which then waits for the move to
+   * finish).
+   */
   static void markIfStuck(HappyGhast ghast) {
     if (destination(ghast) != null) {
       // Immune while it waits, before the noclip move itself marks it as phasing.
@@ -109,6 +113,12 @@ final class DismountUnstuck {
 
   static boolean isMoving(HappyGhast ghast) {
     return ghast.hasAttached(GhastAttachments.UNSTUCK);
+  }
+
+  /** True while the ghast waits to get unstuck or is moving out (a call waits for both). */
+  static boolean isActive(HappyGhast ghast) {
+    return ghast.hasAttached(GhastAttachments.UNSTUCK_PENDING)
+        || ghast.hasAttached(GhastAttachments.UNSTUCK);
   }
 
   static void tick(HappyGhast ghast) {

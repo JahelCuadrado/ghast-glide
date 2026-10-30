@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.DoubleFunction;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -62,6 +63,22 @@ public final class GlideSettingsScreen extends Screen {
   private static final String VISIBILITY_KEY_PREFIX = KEY_PREFIX + "first_person_visibility.";
   private static final String MULTIPLIER_FORMAT = "x%.1f";
   private static final String SECONDS_FORMAT = "%.1f s";
+  private static final String CALL_DISTANCE_KEY = "call_distance";
+  private static final String BLOCKS_VALUE_KEY = KEY_PREFIX + CALL_DISTANCE_KEY + ".value";
+  private static final String GROUP_KEY_PREFIX = KEY_PREFIX + "group.";
+
+  /** Speed sliders move in steps of 0.1. */
+  private static final double TENTHS_STEPS_PER_UNIT = 10.0;
+
+  /** The call distance slider moves in whole blocks. */
+  private static final double WHOLE_STEPS_PER_UNIT = 1.0;
+
+  private static final DoubleFunction<Component> MULTIPLIER_TEXT =
+      value -> Component.literal(String.format(MULTIPLIER_FORMAT, value));
+  private static final DoubleFunction<Component> SECONDS_TEXT =
+      value -> Component.literal(String.format(SECONDS_FORMAT, value));
+  private static final DoubleFunction<Component> BLOCKS_TEXT =
+      value -> Component.translatable(BLOCKS_VALUE_KEY, Math.round(value));
 
   private static final Component SAVE = Component.translatable(KEY_PREFIX + "save");
   private static final Tooltip SAVE_TOOLTIP = tooltip("save");
@@ -106,6 +123,10 @@ public final class GlideSettingsScreen extends Screen {
   private final SliderControl acceleration;
   private final CyclingControl<FlightPreset> preset;
   private final TickBoxControl noclip;
+  private final TickBoxControl speedFromPotions;
+  private final TickBoxControl beaconCountsForSpeed;
+  private final SliderControl callDistance;
+  private final TickBoxControl callWithHorn;
   private final CyclingControl<LeaveMode> leaveMode;
   private final TickBoxControl hangBoat;
   private final TickBoxControl buildThroughGhast;
@@ -116,6 +137,9 @@ public final class GlideSettingsScreen extends Screen {
 
   /** Key rows in display order, each with the mapping it edits. */
   private final Map<KeyMapping, KeyBindControl> keyControls = new LinkedHashMap<>();
+
+  /** The call key's row: a goat horn takes over from it. */
+  private final KeyBindControl callKey;
 
   /** Every control, for Save, Undo and Reset. */
   private final List<OptionControl<?>> controls = new ArrayList<>();
@@ -174,7 +198,8 @@ public final class GlideSettingsScreen extends Screen {
             "horizontal_speed",
             GlideSettings.MIN_SPEED_MULTIPLIER,
             GlideSettings.MAX_SPEED_MULTIPLIER,
-            MULTIPLIER_FORMAT,
+            TENTHS_STEPS_PER_UNIT,
+            MULTIPLIER_TEXT,
             settings.horizontalMultiplier(),
             defaults.horizontalMultiplier(),
             onSpeedChange);
@@ -183,7 +208,8 @@ public final class GlideSettingsScreen extends Screen {
             "vertical_speed",
             GlideSettings.MIN_SPEED_MULTIPLIER,
             GlideSettings.MAX_SPEED_MULTIPLIER,
-            MULTIPLIER_FORMAT,
+            TENTHS_STEPS_PER_UNIT,
+            MULTIPLIER_TEXT,
             settings.verticalMultiplier(),
             defaults.verticalMultiplier(),
             onSpeedChange);
@@ -192,7 +218,8 @@ public final class GlideSettingsScreen extends Screen {
             "sprint_multiplier",
             GlideSettings.MIN_SPRINT_MULTIPLIER,
             GlideSettings.MAX_SPRINT_MULTIPLIER,
-            MULTIPLIER_FORMAT,
+            TENTHS_STEPS_PER_UNIT,
+            MULTIPLIER_TEXT,
             settings.sprintMultiplier(),
             defaults.sprintMultiplier(),
             onSpeedChange);
@@ -201,11 +228,30 @@ public final class GlideSettingsScreen extends Screen {
             "acceleration",
             GlideSettings.MIN_ACCELERATION_SECONDS,
             GlideSettings.MAX_ACCELERATION_SECONDS,
-            SECONDS_FORMAT,
+            TENTHS_STEPS_PER_UNIT,
+            SECONDS_TEXT,
             settings.accelerationSeconds(),
             defaults.accelerationSeconds(),
             onSpeedChange);
+    speedFromPotions =
+        toggle("speed_from_potions", settings.speedFromPotions(), defaults.speedFromPotions());
+    beaconCountsForSpeed =
+        toggle(
+            "beacon_counts_for_speed",
+            settings.beaconCountsForSpeed(),
+            defaults.beaconCountsForSpeed());
     noclip = toggle("noclip", settings.noclipEnabled(), defaults.noclipEnabled());
+    callDistance =
+        slider(
+            CALL_DISTANCE_KEY,
+            GlideSettings.MIN_CALL_DISTANCE,
+            GlideSettings.MAX_CALL_DISTANCE,
+            WHOLE_STEPS_PER_UNIT,
+            BLOCKS_TEXT,
+            settings.callDistance(),
+            defaults.callDistance(),
+            value -> updateButtons());
+    callWithHorn = toggle("call_with_horn", settings.callWithHorn(), defaults.callWithHorn());
     leaveMode =
         register(
             new CyclingControl<>(
@@ -254,31 +300,27 @@ public final class GlideSettingsScreen extends Screen {
                   this::startCapture,
                   key -> updateButtons())));
     }
+    callKey = keyControls.get(keyMappings.callGhast());
 
     description = new OptionDescriptionPanel(font, preset);
     list = new GlideSettingsList(minecraft, description::show);
-    for (OptionControl<?> option :
-        List.<OptionControl<?>>of(
+    addGroup(
+        "flight",
+        List.of(
             controlScheme,
             preset,
             horizontal,
             vertical,
             sprint,
             acceleration,
-            noclip,
-            leaveMode,
-            hangBoat,
-            buildThroughGhast,
-            mineAtNormalSpeed,
-            passThroughEntities,
-            ghastFirstPerson,
-            cargoFirstPerson)) {
-      list.addOption(option);
-    }
-    list.addGroup(
-        Component.translatable(KEY_PREFIX + "group.keys"),
-        Component.translatable(KEY_PREFIX + "group.keys" + DESCRIPTION_SUFFIX));
-    keyControls.values().forEach(list::addOption);
+            speedFromPotions,
+            beaconCountsForSpeed));
+    addGroup(
+        "riding",
+        List.of(noclip, passThroughEntities, buildThroughGhast, mineAtNormalSpeed, hangBoat));
+    addGroup("leaving_calling", List.of(leaveMode, callDistance, callWithHorn));
+    addGroup("first_person", List.of(ghastFirstPerson, cargoFirstPerson));
+    addGroup("keys", List.copyOf(keyControls.values()));
 
     cancelOrReset = Button.builder(CommonComponents.GUI_CANCEL, button -> cancelOrReset()).build();
     undo = Button.builder(UNDO, button -> undoAll()).tooltip(UNDO_TOOLTIP).build();
@@ -393,6 +435,13 @@ public final class GlideSettingsScreen extends Screen {
     }
   }
 
+  private void addGroup(String key, List<? extends OptionControl<?>> options) {
+    list.addGroup(
+        Component.translatable(GROUP_KEY_PREFIX + key),
+        Component.translatable(GROUP_KEY_PREFIX + key + DESCRIPTION_SUFFIX));
+    options.forEach(list::addOption);
+  }
+
   private <C extends OptionControl<?>> C register(C control) {
     controls.add(control);
     return control;
@@ -402,7 +451,8 @@ public final class GlideSettingsScreen extends Screen {
       String key,
       double min,
       double max,
-      String valueFormat,
+      double stepsPerUnit,
+      DoubleFunction<Component> valueText,
       double initial,
       double defaultValue,
       Consumer<Double> onPlayerChange) {
@@ -413,7 +463,8 @@ public final class GlideSettingsScreen extends Screen {
             Component.translatable(KEY_PREFIX + key + DESCRIPTION_SUFFIX),
             min,
             max,
-            valueFormat,
+            stepsPerUnit,
+            valueText,
             initial,
             defaultValue,
             onPlayerChange));
@@ -494,7 +545,11 @@ public final class GlideSettingsScreen extends Screen {
         hangBoat.get(),
         buildThroughGhast.get(),
         mineAtNormalSpeed.get(),
-        passThroughEntities.get());
+        passThroughEntities.get(),
+        callDistance.get(),
+        callWithHorn.get(),
+        speedFromPotions.get(),
+        beaconCountsForSpeed.get());
   }
 
   private boolean hasPendingChanges() {
@@ -503,14 +558,19 @@ public final class GlideSettingsScreen extends Screen {
 
   /**
    * Button labels follow YACL: Save Changes / Done, Cancel / Reset; Undo only with changes. Every
-   * value change ends here, so it also greys out the speed rows, which vanilla controls ignore
-   * (they keep their values).
+   * value change ends here, so it also greys out the rows that do nothing right now, which keep
+   * their values: speeds with vanilla controls or speed from potions, potion rows with vanilla
+   * controls, and the call key with a goat horn.
    */
   private void updateButtons() {
-    boolean speedsApply = controlScheme.get() == ControlScheme.MOD;
+    boolean modControls = controlScheme.get() == ControlScheme.MOD;
+    boolean speedsApply = modControls && !speedFromPotions.get();
     for (OptionControl<?> speedRow : List.of(preset, horizontal, vertical, sprint, acceleration)) {
       speedRow.active = speedsApply;
     }
+    speedFromPotions.active = modControls;
+    beaconCountsForSpeed.active = modControls && speedFromPotions.get();
+    callKey.active = !callWithHorn.get();
     boolean pending = hasPendingChanges();
     saveOrDone.setMessage(pending ? SAVE : CommonComponents.GUI_DONE);
     saveOrDone.setTooltip(pending ? SAVE_TOOLTIP : DONE_TOOLTIP);

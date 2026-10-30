@@ -8,6 +8,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.animal.happyghast.HappyGhast;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +19,12 @@ import org.jspecify.annotations.Nullable;
  * blocks of its {@link AnchorRest#origin} at the origin's height, or turns {@link
  * #MIN_TURN_DEGREES}..{@link #MAX_TURN_DEGREES} left or right, staying within {@link
  * #MAX_REST_DEVIATION_DEGREES} of its rest yaw. It never rises above the origin nor sinks below it.
+ *
+ * <p>{@link LeaveMode#WANDER} is the same motion with a wider {@link Reach}: up to {@link
+ * #WANDER_RADIUS} blocks away and a bit faster, keeping the height above the ground it was left at
+ * (over a slope a fixed height would soon be out of reach or in the hillside). A ghast left below
+ * the heightmap (under a roof, in a cave) keeps the origin's height instead. It also turns to face
+ * where it goes before moving, so its turns are not bound to the rest yaw.
  *
  * <p>A glide target is only taken when the box swept along the whole straight path is free of
  * collisions (blocks, collidable entities, world border) and liquids, so the ghast never enters
@@ -33,8 +40,11 @@ final class GhastIdleDrift {
   static final int MIN_PAUSE_TICKS = 60;
   static final int MAX_PAUSE_TICKS = 200;
 
-  /** Farthest a glide target lies from the origin, horizontally. */
+  /** Farthest a Natural glide target lies from the origin, horizontally. */
   static final double MAX_RADIUS = 4.0;
+
+  /** Farthest a Wander glide target lies from the origin, horizontally. */
+  static final double WANDER_RADIUS = 30.0;
 
   /** Glides shorter than this (from where the ghast is) are not worth starting. */
   static final double MIN_GLIDE_DISTANCE = 1.0;
@@ -60,8 +70,17 @@ final class GhastIdleDrift {
 
   static final double TOP_SPEED = GhastMotion.HORIZONTAL_TOP_SPEED * TOP_SPEED_FRACTION;
 
+  /** Twice Natural's speed: at 1.2 blocks/s crossing the Wander area takes under a minute. */
+  static final double WANDER_TOP_SPEED = TOP_SPEED * 2.0;
+
+  /** A ghast that faces its heading starts moving once it is this close to facing it. */
+  static final float MAX_HEADING_ERROR_DEGREES = 30.0F;
+
   /** Generous bounds for a glide (≈8 blocks at most) and a turn; then the ghast pauses. */
   static final int GLIDE_TIMEOUT_TICKS = 600;
+
+  /** Wander glides are at most ≈60 blocks plus turning first and climbing uneven ground. */
+  static final int WANDER_GLIDE_TIMEOUT_TICKS = 1500;
 
   static final int TURN_TIMEOUT_TICKS = 200;
 
@@ -72,6 +91,31 @@ final class GhastIdleDrift {
   static final double REROOT_HORIZONTAL_DISTANCE = MAX_RADIUS + 2.0;
 
   static final double REROOT_VERTICAL_DISTANCE = 1.0;
+
+  /**
+   * A Wander glide cut short on a slope stops between two heights, so being a little off the height
+   * above the ground it should keep is normal; this far off it was moved.
+   */
+  static final double WANDER_REROOT_VERTICAL_DISTANCE = 8.0;
+
+  private static final Reach NATURAL_REACH =
+      new Reach(
+          MAX_RADIUS,
+          TOP_SPEED,
+          GLIDE_TIMEOUT_TICKS,
+          REROOT_HORIZONTAL_DISTANCE,
+          REROOT_VERTICAL_DISTANCE,
+          false,
+          false);
+  private static final Reach WANDER_REACH =
+      new Reach(
+          WANDER_RADIUS,
+          WANDER_TOP_SPEED,
+          WANDER_GLIDE_TIMEOUT_TICKS,
+          WANDER_RADIUS + 2.0,
+          WANDER_REROOT_VERTICAL_DISTANCE,
+          true,
+          true);
 
   private GhastIdleDrift() {}
 
@@ -92,7 +136,7 @@ final class GhastIdleDrift {
       rest = restHere(ghast, LeaveMode.DEFAULT);
       ghast.setAttached(GhastAttachments.ANCHOR_REST, rest);
     }
-    if (rest.leaveMode() != LeaveMode.NATURAL) {
+    if (rest.leaveMode() != LeaveMode.NATURAL && rest.leaveMode() != LeaveMode.WANDER) {
       return;
     }
     long now = ghast.level().getGameTime();
@@ -104,7 +148,7 @@ final class GhastIdleDrift {
           plan(ghast, rest, now);
         }
       }
-      case IdleDriftPhase.Glide glide -> glide(ghast, glide, now);
+      case IdleDriftPhase.Glide glide -> glide(ghast, rest, glide, now);
       case IdleDriftPhase.Turn turn -> turn(ghast, turn, now);
     }
   }
@@ -134,10 +178,17 @@ final class GhastIdleDrift {
     ghast.setAttached(GhastAttachments.IDLE_DRIFT, new IdleDriftPhase.Pause(now + ticks));
   }
 
+  private static Reach reachOf(AnchorRest rest) {
+    return rest.leaveMode() == LeaveMode.WANDER ? WANDER_REACH : NATURAL_REACH;
+  }
+
   private static void plan(HappyGhast ghast, AnchorRest rest, long now) {
-    Vec3 offOrigin = ghast.position().subtract(rest.origin());
-    if (offOrigin.horizontalDistance() > REROOT_HORIZONTAL_DISTANCE
-        || Math.abs(offOrigin.y) > REROOT_VERTICAL_DISTANCE) {
+    Reach reach = reachOf(rest);
+    double horizontalOff = ghast.position().subtract(rest.origin()).horizontalDistance();
+    double verticalOff =
+        ghast.getY() - driftHeight(ghast.level(), rest.origin(), ghast.getX(), ghast.getZ(), reach);
+    if (horizontalOff > reach.rerootHorizontal()
+        || Math.abs(verticalOff) > reach.rerootVertical()) {
       rest = rest.withOrigin(ghast.position());
       ghast.setAttached(GhastAttachments.ANCHOR_REST, rest);
     }
@@ -145,43 +196,48 @@ final class GhastIdleDrift {
     @Nullable Vec3 target =
         random.nextFloat() < TURN_CHANCE || DismountUnstuck.hasPlayerOnHead(ghast)
             ? null
-            : freeSpot(ghast, rest.origin());
+            : freeSpot(ghast, rest.origin(), reach);
     IdleDriftPhase next =
         target == null
-            ? new IdleDriftPhase.Turn(turnTarget(ghast, rest), now + TURN_TIMEOUT_TICKS)
-            : new IdleDriftPhase.Glide(target, GhastMotion.AT_REST, now + GLIDE_TIMEOUT_TICKS);
+            ? new IdleDriftPhase.Turn(turnTarget(ghast, rest, reach), now + TURN_TIMEOUT_TICKS)
+            : new IdleDriftPhase.Glide(
+                target, GhastMotion.AT_REST, reach.topSpeed(), now + reach.glideTimeoutTicks());
     ghast.setAttached(GhastAttachments.IDLE_DRIFT, next);
   }
 
   /**
-   * A random turn left or right of the current yaw; turned the other way when it would end beyond
-   * {@link #MAX_REST_DEVIATION_DEGREES} from the rest yaw (the other way then stays within).
+   * A random turn left or right of the current yaw; unless the ghast faces its heading (its yaw
+   * then owes nothing to the rest yaw), turned the other way when it would end beyond {@link
+   * #MAX_REST_DEVIATION_DEGREES} from the rest yaw (the other way then stays within).
    */
-  private static float turnTarget(HappyGhast ghast, AnchorRest rest) {
+  private static float turnTarget(HappyGhast ghast, AnchorRest rest, Reach reach) {
     RandomSource random = ghast.getRandom();
     float turn = Mth.randomBetween(random, MIN_TURN_DEGREES, MAX_TURN_DEGREES);
     if (random.nextBoolean()) {
       turn = -turn;
     }
     float yaw = ghast.getYRot();
-    if (Math.abs(Mth.wrapDegrees(yaw + turn - rest.restYaw())) > MAX_REST_DEVIATION_DEGREES) {
+    if (!reach.facesHeading()
+        && Math.abs(Mth.wrapDegrees(yaw + turn - rest.restYaw())) > MAX_REST_DEVIATION_DEGREES) {
       turn = -turn;
     }
     return yaw + turn;
   }
 
   /**
-   * A random spot within {@link #MAX_RADIUS} of {@code origin} at its height whose straight path
-   * from the ghast is free of collisions and liquids, or null when none of the attempts is.
+   * A random spot within the reach of {@code origin}, at its {@link #driftHeight}, whose straight
+   * path from the ghast is free of collisions and liquids, or null when none of the attempts is.
    */
-  private static @Nullable Vec3 freeSpot(HappyGhast ghast, Vec3 origin) {
+  private static @Nullable Vec3 freeSpot(HappyGhast ghast, Vec3 origin, Reach reach) {
     Level level = ghast.level();
     RandomSource random = ghast.getRandom();
     AABB box = ghast.getBoundingBox();
     for (int attempt = 0; attempt < MAX_SPOT_ATTEMPTS; attempt++) {
       double angle = random.nextDouble() * Mth.TWO_PI;
-      double distance = random.nextDouble() * MAX_RADIUS;
-      Vec3 target = origin.add(Math.cos(angle) * distance, 0.0, Math.sin(angle) * distance);
+      double distance = random.nextDouble() * reach.radius();
+      double x = origin.x + Math.cos(angle) * distance;
+      double z = origin.z + Math.sin(angle) * distance;
+      Vec3 target = new Vec3(x, driftHeight(level, origin, x, z, reach), z);
       Vec3 offset = target.subtract(ghast.position());
       if (offset.length() < MIN_GLIDE_DISTANCE) {
         continue;
@@ -194,7 +250,25 @@ final class GhastIdleDrift {
     return null;
   }
 
-  private static void glide(HappyGhast ghast, IdleDriftPhase.Glide glide, long now) {
+  /**
+   * Height of a drift spot at ({@code x}, {@code z}): the origin's, or with {@link
+   * Reach#followsTerrain} the height the origin has above the ground, over the ground there.
+   */
+  private static double driftHeight(Level level, Vec3 origin, double x, double z, Reach reach) {
+    if (!reach.followsTerrain()) {
+      return origin.y;
+    }
+    double aboveGround = origin.y - groundY(level, origin.x, origin.z);
+    return aboveGround < 0.0 ? origin.y : groundY(level, x, z) + aboveGround;
+  }
+
+  /** First free height above the ground: liquids count (a spot over water stays over it). */
+  private static int groundY(Level level, double x, double z) {
+    return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
+  }
+
+  private static void glide(
+      HappyGhast ghast, AnchorRest rest, IdleDriftPhase.Glide glide, long now) {
     Vec3 offset = glide.target().subtract(ghast.position());
     if (now >= glide.endTick()
         || offset.length() <= GhastMotion.ARRIVAL_TOLERANCE
@@ -202,8 +276,15 @@ final class GhastIdleDrift {
       pause(ghast, now);
       return;
     }
+    if (reachOf(rest).facesHeading()
+        && offset.horizontalDistance() >= MIN_GLIDE_DISTANCE
+        && GhastMotion.turnToward(ghast, GhastMotion.yawOf(offset.x, offset.z), TURN_SNAP_DEGREES)
+            > MAX_HEADING_ERROR_DEGREES) {
+      return;
+    }
     double speed =
-        GhastMotion.moveToward(ghast, offset, glide.speed(), GhastMotion.FULL_THRUST, TOP_SPEED);
+        GhastMotion.moveToward(
+            ghast, offset, glide.speed(), GhastMotion.FULL_THRUST, glide.topSpeed());
     if (speed <= GhastMotion.AT_REST) {
       // Something appeared in the way since planning: give up this glide.
       pause(ghast, now);
@@ -218,4 +299,14 @@ final class GhastIdleDrift {
       pause(ghast, now);
     }
   }
+
+  /** How far and how fast a leave mode drifts; {@code reroot*} as {@link #plan} uses them. */
+  private record Reach(
+      double radius,
+      double topSpeed,
+      int glideTimeoutTicks,
+      double rerootHorizontal,
+      double rerootVertical,
+      boolean followsTerrain,
+      boolean facesHeading) {}
 }

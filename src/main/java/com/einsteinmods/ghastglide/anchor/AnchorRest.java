@@ -9,9 +9,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Where an anchored ghast was left: {@code origin} is its position (box bottom centre) at dismount
  * or arrival, {@code restYaw} its yaw then, and {@code leaveMode} the dismounting (or calling)
- * player's setting. Natural idle drift stays within a few blocks of {@code origin} at its height
- * and turns within a bounded angle of {@code restYaw}; it never changes either. A {@link
- * LeaveMode#VANILLA} anchor only lasts until the ghast is unstuck or has arrived.
+ * player's setting. Natural idle drift stays within a few blocks of {@code origin} at its height,
+ * Wander within more blocks at the same height above the ground, and both turn within a bounded
+ * angle of {@code restYaw}; neither changes either. A {@link LeaveMode#VANILLA} anchor only lasts
+ * until the ghast is unstuck or has arrived.
  */
 public record AnchorRest(Vec3 origin, float restYaw, LeaveMode leaveMode) {
   /** Unknown names read as the default mode. */

@@ -98,7 +98,9 @@ public final class NoclipGameTest {
   @GameTest(maxTicks = 20)
   public void serverPolicyCanForbidNoclip(GameTestHelper helper) {
     ServerPolicy previous = ServerGlideSessions.filePolicy();
-    ServerGlideSessions.start(new ServerPolicy(false, ServerPolicy.MAX_COMBINED_MULTIPLIER));
+    ServerGlideSessions.start(
+        new ServerPolicy(
+            false, ServerPolicy.MAX_COMBINED_MULTIPLIER, GlideSettings.MAX_CALL_DISTANCE));
     try {
       HappyGhast ghast = mountedGhast(helper, GlideSettings.DEFAULTS);
       buildWall(helper, GHAST_TOP_Y);

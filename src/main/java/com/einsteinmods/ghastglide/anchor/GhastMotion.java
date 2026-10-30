@@ -59,6 +59,27 @@ final class GhastMotion {
   }
 
   /**
+   * Moves one tick along {@code path} as {@link #moveToward} does, plus a fixed {@code probe} step
+   * along an axis the last move was blocked on, which only tests whether the way has opened.
+   * Returns the speed left after drag along {@code path} (the probe does not count), measured from
+   * the real displacement.
+   */
+  static double moveProbing(
+      HappyGhast ghast, Vec3 path, double speed, double thrust, double topSpeed, Vec3 probe) {
+    double distance = path.length();
+    double step =
+        ArrivalRamp.step(
+            speed, distance, thrust, CreativeFlightModel.impulseForDrag(topSpeed, MODEL_DRAG));
+    Vec3 start = ghast.position();
+    ghast.move(MoverType.SELF, step > 0.0 ? path.scale(step / distance).add(probe) : probe);
+    if (step <= 0.0) {
+      return AT_REST;
+    }
+    double alongPath = ghast.position().subtract(start).dot(path) / distance;
+    return Math.max(AT_REST, alongPath) * MODEL_DRAG;
+  }
+
+  /**
    * Turns yaw, body and head {@link #TURN_RATE} of the way to {@code targetYaw}, snapping once
    * within {@code snapDegrees}. Returns the absolute yaw error left, in degrees.
    */

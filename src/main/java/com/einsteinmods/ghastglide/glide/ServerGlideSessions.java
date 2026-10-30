@@ -57,4 +57,17 @@ public final class ServerGlideSessions {
   public static @Nullable GlideSettings get(Player player) {
     return SESSIONS.get(player.getUUID());
   }
+
+  /**
+   * Effective call distance of {@code player}: their setting under their policy, or the default
+   * setting under it while their settings have not arrived. Read only when a call is requested.
+   */
+  public static double callDistance(Player player) {
+    GlideSettings settings = SESSIONS.get(player.getUUID());
+    if (settings != null) {
+      return settings.callDistance();
+    }
+    ServerPolicy policy = PLAYER_POLICIES.getOrDefault(player.getUUID(), filePolicy);
+    return SettingsResolver.effective(GlideSettings.DEFAULTS, policy).callDistance();
+  }
 }

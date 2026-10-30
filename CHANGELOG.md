@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0 — 2026-10-30
+
+- **Your ghast really flies to you:** when called it climbs to about 20 blocks above the ground,
+  follows the terrain and glides down a few blocks from you, going over obstacles instead of
+  through them.
+- **Hear it coming:** you hear your ghast from wherever you call it, and a message tells you whether
+  it is on its way, has arrived, is busy or cannot reach you.
+- **Choose how far it hears you:** set the call distance from 16 to 512 blocks (100 by default).
+- **Call it with a goat horn** (new option, off by default): any goat horn calls your ghast instead
+  of the key.
+- **Speed from potions** (new option, off by default): your ghast flies at vanilla speed until you
+  splash it with Speed I or Speed II; beacons can count too.
+- **New "Wander" leave mode:** your ghast roams up to 30 blocks, turning to face where it goes and
+  staying within reach. It goes back to it after you untie a lead, like every other leave mode.
+- **Clearer settings:** options are now grouped into sections.
+
+If you play on a server with the mod, update both the client and the server to 1.3.0.
+
 ## 1.2.0 — 2026-10-24
 
 - **Mine at normal speed while riding** (new option, on by default): break blocks from your ghast

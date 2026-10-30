@@ -10,7 +10,9 @@ public enum LeaveMode {
   /** Anchored perfectly still where it was left. */
   STILL(1),
   /** Anchored, drifting gently around where it was left. */
-  NATURAL(2);
+  NATURAL(2),
+  /** Anchored, roaming widely around where it was left at the same height above the ground. */
+  WANDER(3);
 
   public static final LeaveMode DEFAULT = NATURAL;
 

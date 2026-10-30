@@ -184,7 +184,11 @@ class FlightPresetTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     assertSame(FlightPreset.CUSTOM, FlightPreset.matching(tweaked));
   }
@@ -203,7 +207,11 @@ class FlightPresetTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     assertEquals(current, FlightPreset.CUSTOM.applyTo(current));
   }
@@ -262,5 +270,20 @@ class FlightPresetTest {
     assertSame(ControlScheme.VANILLA, applied.controlScheme());
     assertSame(FlightPreset.FAST, FlightPreset.matching(applied));
     assertSame(FlightPreset.RECOMMENDED, FlightPreset.matching(vanillaControls));
+  }
+
+  @Test
+  void presetsKeepHornAndPotionOptions() {
+    GlideSettings options =
+        GlideSettings.DEFAULTS
+            .withCallWithHorn(true)
+            .withSpeedFromPotions(true)
+            .withBeaconCountsForSpeed(true);
+
+    GlideSettings applied = FlightPreset.FAST.applyTo(options);
+
+    assertEquals(options.callWithHorn(), applied.callWithHorn());
+    assertEquals(options.speedFromPotions(), applied.speedFromPotions());
+    assertEquals(options.beaconCountsForSpeed(), applied.beaconCountsForSpeed());
   }
 }

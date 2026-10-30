@@ -26,6 +26,10 @@ public final class SettingsResolver {
         settings.hangBoatWithClick(),
         settings.buildThroughGhast(),
         settings.mineAtNormalSpeed(),
-        settings.passThroughEntities());
+        settings.passThroughEntities(),
+        Math.min(settings.callDistance(), limits.maxCallDistance()),
+        settings.callWithHorn(),
+        settings.speedFromPotions(),
+        settings.beaconCountsForSpeed());
   }
 }

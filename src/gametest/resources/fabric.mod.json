@@ -9,8 +9,10 @@
       "com.einsteinmods.ghastglide.gametest.AnchorGameTest",
       "com.einsteinmods.ghastglide.gametest.BoatHangingGameTest",
       "com.einsteinmods.ghastglide.gametest.BuildThroughGhastGameTest",
+      "com.einsteinmods.ghastglide.gametest.CallFlightGameTest",
       "com.einsteinmods.ghastglide.gametest.ControlSchemeGameTest",
       "com.einsteinmods.ghastglide.gametest.GhastLightGameTest",
+      "com.einsteinmods.ghastglide.gametest.GhastOptionsGameTest",
       "com.einsteinmods.ghastglide.gametest.MiningWhileRidingGameTest",
       "com.einsteinmods.ghastglide.gametest.NoclipGameTest",
       "com.einsteinmods.ghastglide.gametest.PassThroughEntitiesGameTest",
@@ -20,7 +22,9 @@
     "fabric-client-gametest": [
       "com.einsteinmods.ghastglide.gametest.BoatHangingClientGameTest",
       "com.einsteinmods.ghastglide.gametest.BuildThroughGhastClientGameTest",
+      "com.einsteinmods.ghastglide.gametest.CallFlightClientGameTest",
       "com.einsteinmods.ghastglide.gametest.FirstPersonVisibilityClientGameTest",
+      "com.einsteinmods.ghastglide.gametest.GhastCallClientGameTest",
       "com.einsteinmods.ghastglide.gametest.SneakDescendClientGameTest"
     ]
   },

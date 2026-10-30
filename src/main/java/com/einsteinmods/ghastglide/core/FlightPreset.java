@@ -96,7 +96,11 @@ public enum FlightPreset {
         current.hangBoatWithClick(),
         current.buildThroughGhast(),
         current.mineAtNormalSpeed(),
-        current.passThroughEntities());
+        current.passThroughEntities(),
+        current.callDistance(),
+        current.callWithHorn(),
+        current.speedFromPotions(),
+        current.beaconCountsForSpeed());
   }
 
   /**

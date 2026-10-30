@@ -29,7 +29,11 @@ class CreativeFlightModelTest {
         true,
         false,
         true,
-        true);
+        true,
+        GlideSettings.DEFAULT_CALL_DISTANCE,
+        false,
+        false,
+        false);
   }
 
   private static Motion tick(Motion velocity, FlightInput input, GlideSettings settings) {
@@ -141,7 +145,11 @@ class CreativeFlightModelTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
 
     Motion result = CreativeFlightModel.accelerate(Motion.ZERO, forward(true), settings);
 
@@ -175,7 +183,11 @@ class CreativeFlightModelTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
     FlightInput up = new FlightInput(0.0F, 0.0F, true, false, false, NO_YAW);
     FlightInput both = new FlightInput(0.0F, 0.0F, true, true, false, NO_YAW);
 
@@ -289,7 +301,11 @@ class CreativeFlightModelTest {
             true,
             false,
             true,
-            true);
+            true,
+            GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false);
     Motion current = new Motion(0.1, -0.2, 0.3);
     FlightInput[] inputs = {
       new FlightInput(0.0F, 1.0F, false, false, false, 37.0F),
@@ -332,7 +348,11 @@ class CreativeFlightModelTest {
                 true,
                 false,
                 true,
-                true),
+                true,
+                GlideSettings.DEFAULT_CALL_DISTANCE,
+                false,
+                false,
+                false),
             ServerPolicy.WITHOUT_SERVER_MOD);
     FlightInput climb = new FlightInput(0.0F, 1.0F, true, false, true, NO_YAW, -90.0F);
 
