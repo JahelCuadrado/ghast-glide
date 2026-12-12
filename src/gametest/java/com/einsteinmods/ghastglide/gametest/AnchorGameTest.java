@@ -589,7 +589,13 @@ public final class AnchorGameTest {
               call.closestDistance(),
               call.peakHeight(),
               call.stalledTicks(),
-              call.cruiseY()));
+              call.cruiseY(),
+              call.passesThroughBlocks(),
+              call.stopSpot(),
+              call.stopSpotFree(),
+              call.stopSpotCallerBlock(),
+              call.stopSpotSearchedAt(),
+              call.trail()));
     }
     helper.succeedWhen(
         () -> {

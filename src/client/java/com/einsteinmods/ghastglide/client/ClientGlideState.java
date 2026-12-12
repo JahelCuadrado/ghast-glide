@@ -104,9 +104,15 @@ public final class ClientGlideState implements ClientGlideBridge {
     return serverPolicy != null && !clientOnlyMode;
   }
 
+  /** True on a server without the mod (pitch-steered glide, server-dependent options off). */
+  public boolean isClientOnly() {
+    return clientOnlyMode;
+  }
+
   private void recomputeEffective() {
-    effective = serverPolicy == null ? null : SettingsResolver.effective(requested, serverPolicy);
-    potionSpeeds = serverPolicy == null ? null : PotionFlightSpeeds.of(requested, serverPolicy);
+    GlideSettings flown = clientOnlyMode ? SettingsResolver.withoutServerMod(requested) : requested;
+    effective = serverPolicy == null ? null : SettingsResolver.effective(flown, serverPolicy);
+    potionSpeeds = serverPolicy == null ? null : PotionFlightSpeeds.of(flown, serverPolicy);
   }
 
   @Override

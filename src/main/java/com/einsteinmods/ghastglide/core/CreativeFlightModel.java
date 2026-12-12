@@ -9,7 +9,14 @@ package com.einsteinmods.ghastglide.core;
  * in that time: {@code d = 0.1^(1 / ticks)}. The per-tick impulse is {@code top * (1 - d) / d}, so
  * the terminal speed {@code impulse * d / (1 - d)} equals {@code top} whatever the acceleration.
  *
- * <p>Per tick: {@link #accelerate} before moving, then the entity moves, then {@link #applyDrag}.
+ * <p>With {@link GlideSettings#removeTankControls()} the drag is creative flight's instead: {@link
+ * #HORIZONTAL_DRAG} horizontally and {@link #VERTICAL_DRAG} vertically, constant, with each axis's
+ * impulse from {@link #impulseForDrag}, so top speeds are the same and only the acceleration
+ * changes (90% of horizontal top speed, and of a stop, in about 25 ticks). Pitch-steered flight
+ * (servers without the mod) ignores the option: it keeps one drag on every axis.
+ *
+ * <p>Per tick: {@link #accelerate} before moving, then the entity moves, then {@link #applyDrag}
+ * ({@link #acceleratePitchSteered} pairs with {@link #applyPitchSteeredDrag}).
  */
 public final class CreativeFlightModel {
 
@@ -60,13 +67,23 @@ public final class CreativeFlightModel {
 
   private CreativeFlightModel() {}
 
-  /** Adds this tick's input impulse to the current velocity. */
+  /**
+   * Adds this tick's input impulse to the current velocity. With "Remove tank controls" each axis
+   * uses creative flight's drag; no {@code Math.pow} either way (the tunable drag is cached).
+   */
   public static Motion accelerate(Motion current, FlightInput input, GlideSettings settings) {
-    double drag = drag(settings);
-    double impulsePerTopSpeed = (1.0 - drag) / drag;
-    double horizontalSpeed = horizontalTopSpeed(settings, input.sprint()) * impulsePerTopSpeed;
-    double verticalImpulse =
-        input.verticalDirection() * verticalTopSpeed(settings) * impulsePerTopSpeed;
+    double horizontalTopSpeed = horizontalTopSpeed(settings, input.sprint());
+    double verticalTopSpeed = verticalTopSpeed(settings);
+    double horizontalSpeed;
+    double verticalImpulse;
+    if (settings.removeTankControls()) {
+      horizontalSpeed = impulseForDrag(horizontalTopSpeed, HORIZONTAL_DRAG);
+      verticalImpulse = input.verticalDirection() * impulseForDrag(verticalTopSpeed, VERTICAL_DRAG);
+    } else {
+      double drag = drag(settings);
+      horizontalSpeed = impulseForDrag(horizontalTopSpeed, drag);
+      verticalImpulse = input.verticalDirection() * impulseForDrag(verticalTopSpeed, drag);
+    }
 
     double strafe = input.strafe();
     double forward = input.forward();
@@ -93,7 +110,9 @@ public final class CreativeFlightModel {
    * (looking down + forward descends), jump ascends like creative and sneak is ignored because
    * vanilla dismounts on it. With a level look it equals {@link #accelerate} without descend. The
    * result is clamped to {@link #MAX_PITCH_STEERED_SPEED} because servers without the mod apply the
-   * vanilla vehicle speed check to the colinear look and jump impulses.
+   * vanilla vehicle speed check to the colinear look and jump impulses. "Remove tank controls" is
+   * ignored on purpose: a vanilla server turns the ghast at its own rate, so the creative drag
+   * would come without the instant turn.
    */
   public static Motion acceleratePitchSteered(
       Motion current, FlightInput input, GlideSettings settings) {
@@ -129,8 +148,25 @@ public final class CreativeFlightModel {
         MAX_PITCH_STEERED_SPEED);
   }
 
-  /** Damps the velocity left after moving (already zeroed on collided axes by the caller). */
+  /**
+   * Damps the velocity left after moving (already zeroed on collided axes by the caller): creative
+   * flight's per-axis drag with "Remove tank controls", else {@link #drag} on every axis.
+   */
   public static Motion applyDrag(Motion afterMove, GlideSettings settings) {
+    if (settings.removeTankControls()) {
+      return new Motion(
+          afterMove.x() * HORIZONTAL_DRAG,
+          afterMove.y() * VERTICAL_DRAG,
+          afterMove.z() * HORIZONTAL_DRAG);
+    }
+    return applyPitchSteeredDrag(afterMove, settings);
+  }
+
+  /**
+   * Drag after {@link #acceleratePitchSteered}: {@link #drag} on every axis, whatever "Remove tank
+   * controls" says (the option needs the mod on the server).
+   */
+  public static Motion applyPitchSteeredDrag(Motion afterMove, GlideSettings settings) {
     double drag = drag(settings);
     return new Motion(afterMove.x() * drag, afterMove.y() * drag, afterMove.z() * drag);
   }

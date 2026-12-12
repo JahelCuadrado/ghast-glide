@@ -102,6 +102,27 @@ class GlideSettingsPayloadTest {
   }
 
   @Test
+  void roundTripKeepsRemoveTankControls() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withRemoveTankControls(true);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
+  void roundTripKeepsIgnoreNaturalForces() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withIgnoreNaturalForces(true);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
+  void roundTripKeepsPassThroughBlocksWhenCalled() {
+    GlideSettings settings = GlideSettings.DEFAULTS.withPassThroughBlocksWhenCalled(true);
+
+    assertEquals(settings, roundTrip(settings));
+  }
+
+  @Test
   void roundTripKeepsWanderLeaveMode() {
     GlideSettings settings = GlideSettings.DEFAULTS.withLeaveMode(LeaveMode.WANDER);
 
@@ -128,6 +149,9 @@ class GlideSettingsPayloadTest {
     buffer.writeBoolean(defaults.callWithHorn());
     buffer.writeBoolean(defaults.speedFromPotions());
     buffer.writeBoolean(defaults.beaconCountsForSpeed());
+    buffer.writeBoolean(defaults.removeTankControls());
+    buffer.writeBoolean(defaults.ignoreNaturalForces());
+    buffer.writeBoolean(defaults.passThroughBlocksWhenCalled());
 
     GlideSettings decoded = GlideSettingsPayload.CODEC.decode(buffer).settings();
     assertEquals(LeaveMode.DEFAULT, decoded.leaveMode());

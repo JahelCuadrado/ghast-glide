@@ -6,6 +6,7 @@ import com.einsteinmods.ghastglide.client.ClientGlideState;
 import com.einsteinmods.ghastglide.client.GhastGlideClient;
 import com.einsteinmods.ghastglide.client.config.GlideSettingsScreen;
 import com.einsteinmods.ghastglide.core.CallCruise;
+import com.einsteinmods.ghastglide.core.FlightPreset;
 import com.einsteinmods.ghastglide.core.GlideSettings;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
@@ -114,6 +115,7 @@ public final class CallFlightClientGameTest implements FabricClientGameTest {
         scenarios.cruise();
         scenarios.horn();
         scenarios.potionSpeeds();
+        scenarios.beaconWithoutPotions();
       }
     } finally {
       context.runOnClient(mc -> state.update(original));
@@ -314,6 +316,35 @@ public final class CallFlightClientGameTest implements FabricClientGameTest {
       expectTopSpeed(withBeacon, FAST_BLOCKS_PER_SECOND);
       setSettings(potions.withBeaconCountsForSpeed(false));
       expectTopSpeed(mount(), VANILLA_BLOCKS_PER_SECOND);
+      server.runOnServer(s -> connection.getServerPlayer().removeEffect(MobEffects.SPEED));
+      setSettings(original);
+    }
+
+    /**
+     * "Beacon too" alone: a beacon's Speed II raises the Vanilla preset to Creative, while Speed on
+     * the ghast changes nothing (it goes through {@code GlideRules.flightSettings}).
+     */
+    void beaconWithoutPotions() {
+      setSettings(
+          FlightPreset.VANILLA
+              .applyTo(original)
+              .withSpeedFromPotions(false)
+              .withBeaconCountsForSpeed(true));
+      expectTopSpeed(mount(), VANILLA_BLOCKS_PER_SECOND);
+
+      // Without "Speed from potions" a Speed effect on the ghast itself is ignored.
+      UUID splashed = mount();
+      server.runOnServer(s -> addSpeedToGhast(splashed, SPEED_II));
+      expectTopSpeed(splashed, VANILLA_BLOCKS_PER_SECOND);
+
+      UUID withBeacon = mount();
+      server.runOnServer(
+          s ->
+              connection
+                  .getServerPlayer()
+                  .addEffect(
+                      new MobEffectInstance(MobEffects.SPEED, EFFECT_TICKS, SPEED_II, true, true)));
+      expectTopSpeed(withBeacon, CREATIVE_BLOCKS_PER_SECOND);
       server.runOnServer(s -> connection.getServerPlayer().removeEffect(MobEffects.SPEED));
       setSettings(original);
     }

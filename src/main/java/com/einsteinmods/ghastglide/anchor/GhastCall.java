@@ -3,6 +3,8 @@ package com.einsteinmods.ghastglide.anchor;
 import com.einsteinmods.ghastglide.core.CallProgress;
 import com.einsteinmods.ghastglide.core.LeaveMode;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * An ongoing call: the ghast flies to {@code caller}. {@code leaveMode} is the caller's effective
@@ -17,6 +19,15 @@ import net.minecraft.world.entity.player.Player;
  * since it last reached a new height; {@code peakHeight} is the highest Y it has reached; {@code
  * stalledTicks} counts ticks in a row without progress; {@code cruiseY} is the height it wants to
  * fly at ({@link com.einsteinmods.ghastglide.core.CallCruise}).
+ *
+ * <p>Through blocks: {@code passesThroughBlocks} is the caller's effective "Pass through blocks
+ * when called" when the call started (the obstacle fields are then unused); {@code stopSpot} is
+ * where it stops, null until the last stretch of the flight; {@code stopSpotFree} whether that is a
+ * free spot near the caller ({@link FreeSpots#nearStop}) or, none being free, where it goes back
+ * to; {@code stopSpotCallerBlock} is the caller's block ({@code BlockPos#asLong}) it was found for;
+ * {@code stopSpotSearchedAt} the {@code remainingTicks} when it was searched; {@code trail} the
+ * last free spot passed, where it goes back to when none near the caller is free (one mutable
+ * instance shared by every copy of the call).
  */
 public record GhastCall(
     Player caller,
@@ -29,15 +40,22 @@ public record GhastCall(
     double closestDistance,
     double peakHeight,
     int stalledTicks,
-    double cruiseY) {
-  /** A call that has not moved yet: at rest, no climb, no progress measured. */
+    double cruiseY,
+    boolean passesThroughBlocks,
+    @Nullable Vec3 stopSpot,
+    boolean stopSpotFree,
+    long stopSpotCallerBlock,
+    int stopSpotSearchedAt,
+    @Nullable FreeTrail trail) {
+  /** A call that has not moved yet: at rest, no climb, no progress measured, no stop spot. */
   static GhastCall started(
       Player caller,
       LeaveMode leaveMode,
       boolean alreadyNear,
       int timeoutTicks,
       double height,
-      double cruiseY) {
+      double cruiseY,
+      boolean passesThroughBlocks) {
     return new GhastCall(
         caller,
         leaveMode,
@@ -49,7 +67,13 @@ public record GhastCall(
         Double.POSITIVE_INFINITY,
         height,
         0,
-        cruiseY);
+        cruiseY,
+        passesThroughBlocks,
+        null,
+        false,
+        0L,
+        0,
+        passesThroughBlocks ? new FreeTrail() : null);
   }
 
   /** One tick later without flying (waiting to get unstuck, or turning on arrival). */
@@ -65,7 +89,13 @@ public record GhastCall(
         closestDistance,
         peakHeight,
         stalledTicks,
-        cruiseY);
+        cruiseY,
+        passesThroughBlocks,
+        stopSpot,
+        stopSpotFree,
+        stopSpotCallerBlock,
+        stopSpotSearchedAt,
+        trail);
   }
 
   /** Stopped beside the caller: from now on it only turns to face them, then arrives. */
@@ -81,7 +111,13 @@ public record GhastCall(
         closestDistance,
         peakHeight,
         0,
-        cruiseY);
+        cruiseY,
+        passesThroughBlocks,
+        stopSpot,
+        stopSpotFree,
+        stopSpotCallerBlock,
+        stopSpotSearchedAt,
+        trail);
   }
 
   /** One flight tick later. */
@@ -104,6 +140,59 @@ public record GhastCall(
         nextClosestDistance,
         nextPeakHeight,
         nextStalledTicks,
-        nextCruiseY);
+        nextCruiseY,
+        passesThroughBlocks,
+        stopSpot,
+        stopSpotFree,
+        stopSpotCallerBlock,
+        stopSpotSearchedAt,
+        trail);
+  }
+
+  /** One flight tick through blocks later: only the speed changes. */
+  GhastCall flownThroughBlocks(double nextSpeed) {
+    return new GhastCall(
+        caller,
+        leaveMode,
+        alreadyNear,
+        remainingTicks - 1,
+        nextSpeed,
+        blockedSideways,
+        blockedVertically,
+        closestDistance,
+        peakHeight,
+        stalledTicks,
+        cruiseY,
+        passesThroughBlocks,
+        stopSpot,
+        stopSpotFree,
+        stopSpotCallerBlock,
+        stopSpotSearchedAt,
+        trail);
+  }
+
+  /**
+   * The same call stopping at {@code spot} (null: not chosen yet), found for the caller standing in
+   * {@code callerBlock}.
+   */
+  GhastCall withStopSpot(@Nullable Vec3 spot, boolean free, long callerBlock) {
+    return new GhastCall(
+        caller,
+        leaveMode,
+        alreadyNear,
+        remainingTicks,
+        speed,
+        blockedSideways,
+        blockedVertically,
+        closestDistance,
+        peakHeight,
+        stalledTicks,
+        cruiseY,
+        passesThroughBlocks,
+        spot,
+        free,
+        callerBlock,
+        remainingTicks,
+        trail);
   }
 }

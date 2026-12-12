@@ -241,6 +241,9 @@ class ClientSettingsFileTest {
             GlideSettings.DEFAULT_CALL_DISTANCE,
             false,
             false,
+            false,
+            false,
+            false,
             false);
 
     GlideSettings settings = load(directory, schemaTwo(custom)).toSettings();
@@ -280,6 +283,9 @@ class ClientSettingsFileTest {
             GlideSettings.DEFAULT_CALL_DISTANCE,
             false,
             false,
+            false,
+            false,
+            false,
             false),
         settings);
   }
@@ -310,6 +316,9 @@ class ClientSettingsFileTest {
             GlideSettings.DEFAULT_CALL_DISTANCE,
             false,
             false,
+            false,
+            false,
+            false,
             false),
         settings);
     assertEquals(GlideSettings.DEFAULT_ACCELERATION_SECONDS, settings.accelerationSeconds());
@@ -334,6 +343,9 @@ class ClientSettingsFileTest {
             true,
             true,
             GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false,
             false,
             false,
             false);
@@ -365,6 +377,9 @@ class ClientSettingsFileTest {
                   true,
                   true,
                   GlideSettings.DEFAULT_CALL_DISTANCE,
+                  false,
+                  false,
+                  false,
                   false,
                   false,
                   false));
@@ -632,6 +647,51 @@ class ClientSettingsFileTest {
     assertFalse(settings.callWithHorn());
     assertFalse(settings.speedFromPotions());
     assertFalse(settings.beaconCountsForSpeed());
+  }
+
+  @Test
+  void schemaTenFileLoadsNewerOptionsOff(@TempDir Path directory) throws IOException {
+    GlideSettings settings = load(directory, SCHEMA_10_UNKNOWN_VISIBILITY_JSON).toSettings();
+
+    assertFalse(settings.removeTankControls());
+    assertFalse(settings.ignoreNaturalForces());
+    assertFalse(settings.passThroughBlocksWhenCalled());
+  }
+
+  @Test
+  void roundTripKeepsPassThroughBlocksWhenCalled(@TempDir Path directory) {
+    Path path = directory.resolve(ClientSettingsFile.FILE_NAME);
+    JsonConfigFile<ClientSettingsFile> file =
+        new JsonConfigFile<>(path, ClientSettingsFile.class, ClientSettingsFile.DEFAULTS);
+    GlideSettings saved = GlideSettings.DEFAULTS.withPassThroughBlocksWhenCalled(true);
+
+    file.save(ClientSettingsFile.from(saved, ClientPreferences.DEFAULTS));
+
+    assertEquals(saved, file.load().toSettings());
+  }
+
+  @Test
+  void roundTripKeepsIgnoreNaturalForces(@TempDir Path directory) {
+    Path path = directory.resolve(ClientSettingsFile.FILE_NAME);
+    JsonConfigFile<ClientSettingsFile> file =
+        new JsonConfigFile<>(path, ClientSettingsFile.class, ClientSettingsFile.DEFAULTS);
+    GlideSettings saved = GlideSettings.DEFAULTS.withIgnoreNaturalForces(true);
+
+    file.save(ClientSettingsFile.from(saved, ClientPreferences.DEFAULTS));
+
+    assertEquals(saved, file.load().toSettings());
+  }
+
+  @Test
+  void roundTripKeepsRemoveTankControls(@TempDir Path directory) {
+    Path path = directory.resolve(ClientSettingsFile.FILE_NAME);
+    JsonConfigFile<ClientSettingsFile> file =
+        new JsonConfigFile<>(path, ClientSettingsFile.class, ClientSettingsFile.DEFAULTS);
+    GlideSettings saved = GlideSettings.DEFAULTS.withRemoveTankControls(true);
+
+    file.save(ClientSettingsFile.from(saved, ClientPreferences.DEFAULTS));
+
+    assertEquals(saved, file.load().toSettings());
   }
 
   @Test

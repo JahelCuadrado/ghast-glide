@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class CreativeFlightModelTest {
   private static final double EPSILON = 1.0E-9;
@@ -31,6 +33,9 @@ class CreativeFlightModelTest {
         true,
         true,
         GlideSettings.DEFAULT_CALL_DISTANCE,
+        false,
+        false,
+        false,
         false,
         false,
         false);
@@ -149,6 +154,9 @@ class CreativeFlightModelTest {
             GlideSettings.DEFAULT_CALL_DISTANCE,
             false,
             false,
+            false,
+            false,
+            false,
             false);
 
     Motion result = CreativeFlightModel.accelerate(Motion.ZERO, forward(true), settings);
@@ -185,6 +193,9 @@ class CreativeFlightModelTest {
             true,
             true,
             GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false,
             false,
             false,
             false);
@@ -305,6 +316,9 @@ class CreativeFlightModelTest {
             GlideSettings.DEFAULT_CALL_DISTANCE,
             false,
             false,
+            false,
+            false,
+            false,
             false);
     Motion current = new Motion(0.1, -0.2, 0.3);
     FlightInput[] inputs = {
@@ -352,6 +366,9 @@ class CreativeFlightModelTest {
                 GlideSettings.DEFAULT_CALL_DISTANCE,
                 false,
                 false,
+                false,
+                false,
+                false,
                 false),
             ServerPolicy.WITHOUT_SERVER_MOD);
     FlightInput climb = new FlightInput(0.0F, 1.0F, true, false, true, NO_YAW, -90.0F);
@@ -387,5 +404,93 @@ class CreativeFlightModelTest {
         CreativeFlightModel.horizontalTopSpeed(GlideSettings.DEFAULTS, true)
             + CreativeFlightModel.verticalTopSpeed(GlideSettings.DEFAULTS);
     assertEquals(expected, velocity.y(), 1.0E-6);
+  }
+
+  /** Creative flight loses 90% of horizontal speed in {@code ln(0.1) / ln(0.91) ≈ 24.4} ticks. */
+  private static final int CREATIVE_STOP_TICKS = 25;
+
+  private static final FlightInput NO_INPUT = FlightInput.NONE;
+  private static final FlightInput ASCEND = new FlightInput(0.0F, 0.0F, true, false, false, NO_YAW);
+  private static final FlightInput STRAFE =
+      new FlightInput(1.0F, 0.0F, false, false, false, NO_YAW);
+
+  @ParameterizedTest
+  @EnumSource(
+      value = FlightPreset.class,
+      mode = EnumSource.Mode.EXCLUDE,
+      names = {"CUSTOM"})
+  void removeTankControlsKeepsEveryPresetTopSpeedOnEveryAxis(FlightPreset preset) {
+    GlideSettings tank = preset.applyTo(GlideSettings.DEFAULTS);
+    GlideSettings creative = tank.withRemoveTankControls(true);
+    double horizontal = CreativeFlightModel.horizontalTopSpeed(tank, false);
+    double sprinting = CreativeFlightModel.horizontalTopSpeed(tank, true);
+    double vertical = CreativeFlightModel.verticalTopSpeed(tank);
+
+    assertEquals(horizontal, fly(forward(false), creative, STEADY_STATE_TICKS).z(), EPSILON);
+    assertEquals(sprinting, fly(forward(true), creative, STEADY_STATE_TICKS).z(), EPSILON);
+    assertEquals(horizontal, fly(STRAFE, creative, STEADY_STATE_TICKS).x(), EPSILON);
+    assertEquals(vertical, fly(ASCEND, creative, STEADY_STATE_TICKS).y(), EPSILON);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = FlightPreset.class,
+      mode = EnumSource.Mode.EXCLUDE,
+      names = {"CUSTOM"})
+  void removeTankControlsStopsLikeCreativeFlightAfterLettingGo(FlightPreset preset) {
+    GlideSettings creative = preset.applyTo(GlideSettings.DEFAULTS).withRemoveTankControls(true);
+    double top = CreativeFlightModel.horizontalTopSpeed(creative, false);
+    Motion velocity = fly(forward(false), creative, STEADY_STATE_TICKS);
+
+    for (int tick = 0; tick < CREATIVE_STOP_TICKS; tick++) {
+      velocity = tick(velocity, NO_INPUT, creative);
+    }
+
+    assertTrue(
+        velocity.z() < (1.0 - NINETY_PERCENT) * top,
+        preset + " kept " + velocity.z() / top + " of top speed");
+  }
+
+  @Test
+  void removeTankControlsUsesCreativeDragPerAxis() {
+    GlideSettings creative = GlideSettings.DEFAULTS.withRemoveTankControls(true);
+
+    Motion result = CreativeFlightModel.applyDrag(new Motion(1.0, 1.0, 1.0), creative);
+
+    assertEquals(CreativeFlightModel.HORIZONTAL_DRAG, result.x(), EPSILON);
+    assertEquals(CreativeFlightModel.VERTICAL_DRAG, result.y(), EPSILON);
+    assertEquals(CreativeFlightModel.HORIZONTAL_DRAG, result.z(), EPSILON);
+  }
+
+  @Test
+  void withoutRemoveTankControlsDefaultsStillKeepMoreThanTenPercentAfterLettingGo() {
+    double top = CreativeFlightModel.horizontalTopSpeed(GlideSettings.DEFAULTS, false);
+    Motion velocity = fly(forward(false), GlideSettings.DEFAULTS, STEADY_STATE_TICKS);
+
+    for (int tick = 0; tick < CREATIVE_STOP_TICKS; tick++) {
+      velocity = tick(velocity, NO_INPUT, GlideSettings.DEFAULTS);
+    }
+
+    assertTrue(velocity.z() > (1.0 - NINETY_PERCENT) * top);
+  }
+
+  @Test
+  void pitchSteeredFlightIgnoresRemoveTankControls() {
+    GlideSettings creative = GlideSettings.DEFAULTS.withRemoveTankControls(true);
+    FlightInput input = forwardWithPitch(30.0F);
+    Motion tank = Motion.ZERO;
+    Motion option = Motion.ZERO;
+
+    for (int tick = 0; tick < CREATIVE_STOP_TICKS; tick++) {
+      tank =
+          CreativeFlightModel.applyPitchSteeredDrag(
+              CreativeFlightModel.acceleratePitchSteered(tank, input, GlideSettings.DEFAULTS),
+              GlideSettings.DEFAULTS);
+      option =
+          CreativeFlightModel.applyPitchSteeredDrag(
+              CreativeFlightModel.acceleratePitchSteered(option, input, creative), creative);
+    }
+
+    assertEquals(tank, option);
   }
 }

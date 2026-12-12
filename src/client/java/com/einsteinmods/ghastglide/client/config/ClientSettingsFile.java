@@ -44,6 +44,12 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code callWithHorn}, {@code speedFromPotions} and {@code beaconCountsForSpeed} need no schema
  * bump either: older files lack them and Gson reads the boxed values as null, which load as {@code
  * false}, their default.
+ *
+ * <p>Schema 11 adds {@code removeTankControls} and {@code ignoreNaturalForces}; older files lack
+ * them and Gson reads the boxed values as null, which load as {@code false}, their default.
+ *
+ * <p>{@code passThroughBlocksWhenCalled} needs no schema bump: older files lack it and Gson reads
+ * the boxed value as null, which loads as {@code false}, its default.
  */
 public record ClientSettingsFile(
     int schemaVersion,
@@ -66,8 +72,11 @@ public record ClientSettingsFile(
     @Nullable Double callDistance,
     @Nullable Boolean callWithHorn,
     @Nullable Boolean speedFromPotions,
-    @Nullable Boolean beaconCountsForSpeed) {
-  public static final int CURRENT_SCHEMA_VERSION = 10;
+    @Nullable Boolean beaconCountsForSpeed,
+    @Nullable Boolean removeTankControls,
+    @Nullable Boolean ignoreNaturalForces,
+    @Nullable Boolean passThroughBlocksWhenCalled) {
+  public static final int CURRENT_SCHEMA_VERSION = 11;
   public static final String FILE_NAME = "ghastglide.json";
 
   /** First schema with the {@code preset} field. */
@@ -104,7 +113,10 @@ public record ClientSettingsFile(
         settings.callDistance(),
         settings.callWithHorn(),
         settings.speedFromPotions(),
-        settings.beaconCountsForSpeed());
+        settings.beaconCountsForSpeed(),
+        settings.removeTankControls(),
+        settings.ignoreNaturalForces(),
+        settings.passThroughBlocksWhenCalled());
   }
 
   /**
@@ -140,7 +152,16 @@ public record ClientSettingsFile(
                     : speedFromPotions,
                 beaconCountsForSpeed == null
                     ? GlideSettings.DEFAULTS.beaconCountsForSpeed()
-                    : beaconCountsForSpeed)
+                    : beaconCountsForSpeed,
+                removeTankControls == null
+                    ? GlideSettings.DEFAULTS.removeTankControls()
+                    : removeTankControls,
+                ignoreNaturalForces == null
+                    ? GlideSettings.DEFAULTS.ignoreNaturalForces()
+                    : ignoreNaturalForces,
+                passThroughBlocksWhenCalled == null
+                    ? GlideSettings.DEFAULTS.passThroughBlocksWhenCalled()
+                    : passThroughBlocksWhenCalled)
             .sanitized();
     if (schemaVersion < PRESET_SCHEMA_VERSION || preset == null) {
       return stored;

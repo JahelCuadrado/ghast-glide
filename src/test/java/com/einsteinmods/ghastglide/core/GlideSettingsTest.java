@@ -27,6 +27,9 @@ class GlideSettingsTest {
                 GlideSettings.DEFAULT_CALL_DISTANCE,
                 false,
                 false,
+                false,
+                false,
+                false,
                 false)
             .sanitized();
 
@@ -55,6 +58,9 @@ class GlideSettingsTest {
                   GlideSettings.DEFAULT_CALL_DISTANCE,
                   false,
                   false,
+                  false,
+                  false,
+                  false,
                   false)
               .sanitized();
 
@@ -72,6 +78,30 @@ class GlideSettingsTest {
     assertFalse(GlideSettings.DEFAULTS.buildThroughGhast());
     assertTrue(GlideSettings.DEFAULTS.mineAtNormalSpeed());
     assertTrue(GlideSettings.DEFAULTS.passThroughEntities());
+  }
+
+  @Test
+  void removeTankControlsIsOffByDefaultAndSurvivesSanitizing() {
+    assertFalse(GlideSettings.DEFAULTS.removeTankControls());
+    assertTrue(
+        GlideSettings.DEFAULTS.withRemoveTankControls(true).sanitized().removeTankControls());
+  }
+
+  @Test
+  void ignoreNaturalForcesIsOffByDefaultAndSurvivesSanitizing() {
+    assertFalse(GlideSettings.DEFAULTS.ignoreNaturalForces());
+    assertTrue(
+        GlideSettings.DEFAULTS.withIgnoreNaturalForces(true).sanitized().ignoreNaturalForces());
+  }
+
+  @Test
+  void passThroughBlocksWhenCalledIsOffByDefaultAndSurvivesSanitizing() {
+    assertFalse(GlideSettings.DEFAULTS.passThroughBlocksWhenCalled());
+    assertTrue(
+        GlideSettings.DEFAULTS
+            .withPassThroughBlocksWhenCalled(true)
+            .sanitized()
+            .passThroughBlocksWhenCalled());
   }
 
   @Test
@@ -111,6 +141,9 @@ class GlideSettingsTest {
                 true,
                 true,
                 GlideSettings.DEFAULT_CALL_DISTANCE,
+                false,
+                false,
+                false,
                 false,
                 false,
                 false)

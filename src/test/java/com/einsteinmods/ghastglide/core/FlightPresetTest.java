@@ -188,6 +188,9 @@ class FlightPresetTest {
             GlideSettings.DEFAULT_CALL_DISTANCE,
             false,
             false,
+            false,
+            false,
+            false,
             false);
 
     assertSame(FlightPreset.CUSTOM, FlightPreset.matching(tweaked));
@@ -209,6 +212,9 @@ class FlightPresetTest {
             true,
             true,
             GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false,
             false,
             false,
             false);
@@ -249,6 +255,30 @@ class FlightPresetTest {
     GlideSettings colliding = GlideSettings.DEFAULTS.withPassThroughEntities(false);
 
     assertFalse(FlightPreset.FAST.applyTo(colliding).passThroughEntities());
+  }
+
+  @Test
+  void applyingAPresetKeepsRemoveTankControls() {
+    GlideSettings creativeHandling = GlideSettings.DEFAULTS.withRemoveTankControls(true);
+
+    GlideSettings applied = FlightPreset.FAST.applyTo(creativeHandling);
+
+    assertTrue(applied.removeTankControls());
+    assertSame(FlightPreset.FAST, FlightPreset.matching(applied));
+  }
+
+  @Test
+  void applyingAPresetKeepsIgnoreNaturalForces() {
+    GlideSettings immune = GlideSettings.DEFAULTS.withIgnoreNaturalForces(true);
+
+    assertTrue(FlightPreset.FAST.applyTo(immune).ignoreNaturalForces());
+  }
+
+  @Test
+  void applyingAPresetKeepsPassThroughBlocksWhenCalled() {
+    GlideSettings throughBlocks = GlideSettings.DEFAULTS.withPassThroughBlocksWhenCalled(true);
+
+    assertTrue(FlightPreset.FAST.applyTo(throughBlocks).passThroughBlocksWhenCalled());
   }
 
   @Test

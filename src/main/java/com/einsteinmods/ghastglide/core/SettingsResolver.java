@@ -4,6 +4,18 @@ package com.einsteinmods.ghastglide.core;
 public final class SettingsResolver {
   private SettingsResolver() {}
 
+  /**
+   * The settings a client flies with on a server without the mod: options that change the vehicle's
+   * own movement on the client but that the vanilla server would not apply are off. The server
+   * replays every vehicle move with its own rules ({@code
+   * ServerGamePacketListenerImpl#handleMoveVehicle}) and snaps the ghast back on mismatch, e.g. a
+   * cobweb the client ignored slows the replay to a quarter. ("Remove tank controls" is ignored
+   * there by pitch-steered flight itself.)
+   */
+  public static GlideSettings withoutServerMod(GlideSettings requested) {
+    return requested.withIgnoreNaturalForces(false);
+  }
+
   public static GlideSettings effective(GlideSettings requested, ServerPolicy policy) {
     GlideSettings settings = requested.sanitized();
     ServerPolicy limits = policy.sanitized();
@@ -30,6 +42,9 @@ public final class SettingsResolver {
         Math.min(settings.callDistance(), limits.maxCallDistance()),
         settings.callWithHorn(),
         settings.speedFromPotions(),
-        settings.beaconCountsForSpeed());
+        settings.beaconCountsForSpeed(),
+        settings.removeTankControls(),
+        settings.ignoreNaturalForces(),
+        settings.passThroughBlocksWhenCalled() && limits.allowNoclip());
   }
 }

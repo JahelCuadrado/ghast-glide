@@ -41,9 +41,15 @@ abstract class HappyGhastMixin implements PhasingGhast {
     ghastglide$yawBeforeTurn = ((HappyGhast) (Object) this).getYRot();
   }
 
+  /**
+   * Vanilla {@code HappyGhast#tickRidden} lerps the yaw 8% toward the rider's; "Remove tank
+   * controls" then snaps it, and the clearance check runs last so it can undo either turn.
+   */
   @Inject(method = "tickRidden", at = @At("TAIL"))
   private void ghastglide$keepRidersClear(Player controller, Vec3 riddenInput, CallbackInfo ci) {
-    GlideMovement.keepRidersClearAfterTurn((HappyGhast) (Object) this, ghastglide$yawBeforeTurn);
+    HappyGhast self = (HappyGhast) (Object) this;
+    GlideMovement.faceRiderWithoutTankControls(self, controller);
+    GlideMovement.keepRidersClearAfterTurn(self, ghastglide$yawBeforeTurn);
   }
 
   @Override

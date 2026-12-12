@@ -27,6 +27,9 @@ class SettingsResolverTest {
             GlideSettings.DEFAULT_CALL_DISTANCE,
             false,
             false,
+            false,
+            false,
+            false,
             false);
 
     GlideSettings effective = SettingsResolver.effective(requested, ServerPolicy.UNRESTRICTED);
@@ -50,6 +53,9 @@ class SettingsResolverTest {
             true,
             true,
             GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false,
             false,
             false,
             false);
@@ -95,6 +101,48 @@ class SettingsResolverTest {
   }
 
   @Test
+  void removeTankControlsPassesThroughAnyPolicy() {
+    GlideSettings requested = GlideSettings.DEFAULTS.withRemoveTankControls(true);
+
+    assertTrue(
+        SettingsResolver.effective(requested, ServerPolicy.WITHOUT_SERVER_MOD)
+            .removeTankControls());
+  }
+
+  @Test
+  void ignoreNaturalForcesPassesThroughAnyPolicy() {
+    GlideSettings requested = GlideSettings.DEFAULTS.withIgnoreNaturalForces(true);
+
+    assertTrue(
+        SettingsResolver.effective(requested, ServerPolicy.WITHOUT_SERVER_MOD)
+            .ignoreNaturalForces());
+  }
+
+  @Test
+  void passThroughBlocksWhenCalledNeedsAPolicyThatAllowsNoclip() {
+    GlideSettings requested = GlideSettings.DEFAULTS.withPassThroughBlocksWhenCalled(true);
+
+    assertTrue(
+        SettingsResolver.effective(requested, ServerPolicy.UNRESTRICTED)
+            .passThroughBlocksWhenCalled());
+    assertFalse(
+        SettingsResolver.effective(
+                requested, new ServerPolicy(false, 1.0, GlideSettings.DEFAULT_CALL_DISTANCE))
+            .passThroughBlocksWhenCalled());
+  }
+
+  @Test
+  void serversWithoutTheModTurnIgnoreNaturalForcesOffAndKeepEverythingElse() {
+    GlideSettings requested =
+        GlideSettings.DEFAULTS.withIgnoreNaturalForces(true).withRemoveTankControls(true);
+
+    GlideSettings flown = SettingsResolver.withoutServerMod(requested);
+
+    assertFalse(flown.ignoreNaturalForces());
+    assertEquals(requested.withIgnoreNaturalForces(false), flown);
+  }
+
+  @Test
   void policyCanDisableNoclip() {
     GlideSettings effective =
         SettingsResolver.effective(
@@ -120,6 +168,9 @@ class SettingsResolverTest {
             true,
             true,
             GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false,
             false,
             false,
             false);
@@ -149,6 +200,9 @@ class SettingsResolverTest {
             true,
             true,
             GlideSettings.DEFAULT_CALL_DISTANCE,
+            false,
+            false,
+            false,
             false,
             false,
             false);

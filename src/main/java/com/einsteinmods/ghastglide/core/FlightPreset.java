@@ -100,7 +100,10 @@ public enum FlightPreset {
         current.callDistance(),
         current.callWithHorn(),
         current.speedFromPotions(),
-        current.beaconCountsForSpeed());
+        current.beaconCountsForSpeed(),
+        current.removeTankControls(),
+        current.ignoreNaturalForces(),
+        current.passThroughBlocksWhenCalled());
   }
 
   /**

@@ -23,8 +23,17 @@ package com.einsteinmods.ghastglide.core;
  *     call key
  * @param speedFromPotions whether the ghast this player flies takes its speeds from the Speed
  *     effect on it instead of the speed fields above (see {@link PotionFlightSpeeds})
- * @param beaconCountsForSpeed whether, with {@code speedFromPotions}, a beacon's Speed effect on
- *     this player counts like one on the ghast
+ * @param beaconCountsForSpeed whether a beacon's Speed effect on this player counts: with {@code
+ *     speedFromPotions} like one on the ghast, without it only to raise the speeds above (see
+ *     {@link PotionFlightSpeeds#of})
+ * @param removeTankControls whether, with the mod's controls on a server with the mod, the ghast
+ *     this player flies faces where they look at once and speeds up and slows down like creative
+ *     flight (same top speeds; {@code accelerationSeconds} unused then)
+ * @param ignoreNaturalForces whether the ghast this player flies (either control scheme) is not
+ *     pushed by water or lava currents, bubble columns, explosions or wind charges, nor slowed by
+ *     cobwebs, powder snow or sweet berry bushes
+ * @param passThroughBlocksWhenCalled whether this player's called ghast flies straight through
+ *     blocks, always stopping at a free spot near them (only where the server policy allows noclip)
  */
 public record GlideSettings(
     double horizontalMultiplier,
@@ -41,7 +50,10 @@ public record GlideSettings(
     double callDistance,
     boolean callWithHorn,
     boolean speedFromPotions,
-    boolean beaconCountsForSpeed) {
+    boolean beaconCountsForSpeed,
+    boolean removeTankControls,
+    boolean ignoreNaturalForces,
+    boolean passThroughBlocksWhenCalled) {
 
   public static final double MIN_SPEED_MULTIPLIER = 0.1;
   public static final double MAX_SPEED_MULTIPLIER = 10.0;
@@ -85,6 +97,9 @@ public record GlideSettings(
           DEFAULT_CALL_DISTANCE,
           false,
           false,
+          false,
+          false,
+          false,
           false);
 
   /**
@@ -126,7 +141,10 @@ public record GlideSettings(
         clamp(callDistance, MIN_CALL_DISTANCE, MAX_CALL_DISTANCE, DEFAULTS.callDistance),
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withNoclipEnabled(boolean enabled) {
@@ -145,7 +163,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withLeaveMode(LeaveMode mode) {
@@ -164,7 +185,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withControlScheme(ControlScheme scheme) {
@@ -183,7 +207,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withHangBoatWithClick(boolean enabled) {
@@ -202,7 +229,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withBuildThroughGhast(boolean enabled) {
@@ -221,7 +251,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withMineAtNormalSpeed(boolean enabled) {
@@ -240,7 +273,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withPassThroughEntities(boolean enabled) {
@@ -259,7 +295,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withCallDistance(double distance) {
@@ -278,7 +317,10 @@ public record GlideSettings(
         distance,
         callWithHorn,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withCallWithHorn(boolean enabled) {
@@ -297,7 +339,10 @@ public record GlideSettings(
         callDistance,
         enabled,
         speedFromPotions,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withSpeedFromPotions(boolean enabled) {
@@ -316,7 +361,10 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         enabled,
-        beaconCountsForSpeed);
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
   }
 
   public GlideSettings withBeaconCountsForSpeed(boolean enabled) {
@@ -335,6 +383,75 @@ public record GlideSettings(
         callDistance,
         callWithHorn,
         speedFromPotions,
+        enabled,
+        removeTankControls,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
+  }
+
+  public GlideSettings withRemoveTankControls(boolean enabled) {
+    return new GlideSettings(
+        horizontalMultiplier,
+        verticalMultiplier,
+        sprintMultiplier,
+        accelerationSeconds,
+        noclipEnabled,
+        leaveMode,
+        controlScheme,
+        hangBoatWithClick,
+        buildThroughGhast,
+        mineAtNormalSpeed,
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed,
+        enabled,
+        ignoreNaturalForces,
+        passThroughBlocksWhenCalled);
+  }
+
+  public GlideSettings withIgnoreNaturalForces(boolean enabled) {
+    return new GlideSettings(
+        horizontalMultiplier,
+        verticalMultiplier,
+        sprintMultiplier,
+        accelerationSeconds,
+        noclipEnabled,
+        leaveMode,
+        controlScheme,
+        hangBoatWithClick,
+        buildThroughGhast,
+        mineAtNormalSpeed,
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed,
+        removeTankControls,
+        enabled,
+        passThroughBlocksWhenCalled);
+  }
+
+  public GlideSettings withPassThroughBlocksWhenCalled(boolean enabled) {
+    return new GlideSettings(
+        horizontalMultiplier,
+        verticalMultiplier,
+        sprintMultiplier,
+        accelerationSeconds,
+        noclipEnabled,
+        leaveMode,
+        controlScheme,
+        hangBoatWithClick,
+        buildThroughGhast,
+        mineAtNormalSpeed,
+        passThroughEntities,
+        callDistance,
+        callWithHorn,
+        speedFromPotions,
+        beaconCountsForSpeed,
+        removeTankControls,
+        ignoreNaturalForces,
         enabled);
   }
 

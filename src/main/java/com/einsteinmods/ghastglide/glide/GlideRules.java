@@ -1,6 +1,7 @@
 package com.einsteinmods.ghastglide.glide;
 
 import com.einsteinmods.ghastglide.anchor.GhastAnchors;
+import com.einsteinmods.ghastglide.anchor.GhastCalls;
 import com.einsteinmods.ghastglide.core.ControlScheme;
 import com.einsteinmods.ghastglide.core.FlightInput;
 import com.einsteinmods.ghastglide.core.GlideSettings;
@@ -35,49 +36,65 @@ public final class GlideRules {
 
   /**
    * The settings {@code rider} flies {@code ghast} with this tick: {@code settings}, or with "Speed
-   * from potions" the speeds of the Speed effect in force. Controlling client only, like the flight
-   * itself; vanilla sends the rider the effects of their vehicle ({@code ServerPlayer#startRiding},
-   * {@code LivingEntity#sendEffectToPassengers}). Cost: one boolean test, plus one or two effect
-   * lookups per tick for a ghast flown with the option on.
+   * from potions" the speeds of the Speed effect in force, or with only "beacon too" the faster of
+   * {@code settings} and the speeds of a beacon's Speed on {@code rider}. Controlling client only,
+   * like the flight itself; vanilla sends the rider the effects of their vehicle ({@code
+   * ServerPlayer#startRiding}, {@code LivingEntity#sendEffectToPassengers}). Cost: two boolean
+   * tests, plus one or two effect lookups per tick for a ghast flown with either option on; the
+   * sets are precomputed ({@link PotionFlightSpeeds#of}), so nothing is allocated or compared.
    */
   public static GlideSettings flightSettings(
       HappyGhast ghast, Player rider, GlideSettings settings) {
-    if (!settings.speedFromPotions()) {
+    boolean fromPotions = settings.speedFromPotions();
+    if (!fromPotions && !settings.beaconCountsForSpeed()) {
       return settings;
     }
     PotionFlightSpeeds speeds = clientBridge.potionSpeeds(rider);
-    return speeds == null
-        ? settings
-        : speeds.forAmplifier(speedAmplifier(ghast, rider, settings.beaconCountsForSpeed()));
+    if (speeds == null) {
+      return settings;
+    }
+    return speeds.forAmplifier(
+        fromPotions
+            ? speedAmplifier(ghast, rider, settings.beaconCountsForSpeed())
+            : beaconAmplifier(rider));
   }
 
   /**
    * Strongest Speed amplifier that counts, or {@link PotionFlightSpeeds#NO_EFFECT}: the effect on
-   * {@code ghast} and, with {@code beaconCounts}, a beacon's on {@code rider}. Vanilla beacons only
-   * affect players, with ambient effects ({@code BeaconBlockEntity#applyEffects}), which is how
-   * they are told from a potion the rider drank. Vanilla Speed itself never changes how a Happy
-   * Ghast flies: it only modifies {@code MOVEMENT_SPEED}, and {@code HappyGhast#travel} reads
-   * {@code FLYING_SPEED}.
+   * {@code ghast} and, with {@code beaconCounts}, a beacon's on {@code rider} ({@link
+   * #beaconAmplifier}). Vanilla Speed itself never changes how a Happy Ghast flies: it only
+   * modifies {@code MOVEMENT_SPEED}, and {@code HappyGhast#travel} reads {@code FLYING_SPEED}.
    */
   public static int speedAmplifier(HappyGhast ghast, Player rider, boolean beaconCounts) {
     MobEffectInstance onGhast = ghast.getEffect(MobEffects.SPEED);
     int amplifier = onGhast == null ? PotionFlightSpeeds.NO_EFFECT : onGhast.getAmplifier();
-    if (beaconCounts) {
-      MobEffectInstance onRider = rider.getEffect(MobEffects.SPEED);
-      if (onRider != null && onRider.isAmbient()) {
-        amplifier = Math.max(amplifier, onRider.getAmplifier());
-      }
-    }
-    return amplifier;
+    return beaconCounts ? Math.max(amplifier, beaconAmplifier(rider)) : amplifier;
   }
 
   /**
-   * Gliding with noclip, or getting unstuck after a dismount or before a call (server only). A
-   * call's own flight never passes through blocks, whatever the caller's noclip setting.
+   * Amplifier of a beacon's Speed on {@code rider}, or {@link PotionFlightSpeeds#NO_EFFECT}.
+   * Vanilla beacons only affect players, with ambient effects ({@code
+   * BeaconBlockEntity#applyEffects}), which is how they are told from a potion the rider drank.
+   */
+  public static int beaconAmplifier(Player rider) {
+    MobEffectInstance onRider = rider.getEffect(MobEffects.SPEED);
+    return onRider != null && onRider.isAmbient()
+        ? onRider.getAmplifier()
+        : PotionFlightSpeeds.NO_EFFECT;
+  }
+
+  /**
+   * Gliding with noclip, getting unstuck after a dismount or before a call, or flying a call with
+   * "Pass through blocks when called" (the last two server only). Otherwise a call collides,
+   * whatever the caller's glide noclip setting. A flown ghast only reads its pilot's setting (it is
+   * never anchored); an unridden one pays two attachment lookups.
    */
   public static boolean isNoclipActive(HappyGhast ghast) {
     GlideSettings settings = activeSettings(ghast);
-    return (settings != null && settings.noclipEnabled()) || GhastAnchors.isGettingUnstuck(ghast);
+    if (settings != null) {
+      return settings.noclipEnabled();
+    }
+    return GhastAnchors.isGettingUnstuck(ghast) || GhastCalls.isNoclipCall(ghast);
   }
 
   /**
@@ -99,6 +116,15 @@ public final class GlideRules {
    */
   public static boolean usesModControls(GlideSettings settings) {
     return settings.controlScheme() == ControlScheme.MOD;
+  }
+
+  /**
+   * True when {@code rider} flies with "Remove tank controls" in effect: the mod's controls on a
+   * server with the mod. Pitch-steered flight (servers without the mod) keeps vanilla's turn, since
+   * the server turns the ghast at its own rate and would correct a faster client turn in jumps.
+   */
+  public static boolean usesCreativeHandling(Player rider, GlideSettings settings) {
+    return settings.removeTankControls() && usesModControls(settings) && !pitchSteering(rider);
   }
 
   private static @Nullable GlideSettings pilotSettings(Player rider) {
@@ -129,6 +155,21 @@ public final class GlideRules {
   public static boolean passesThroughEntities(HappyGhast ghast) {
     GlideSettings settings = activeSettings(ghast);
     return settings != null && settings.passThroughEntities();
+  }
+
+  /**
+   * True when a player flies {@code ghast} with "Unaffected by the elements" on (either control
+   * scheme): currents, bubble columns, explosion pushes and cobweb-like slowdowns then leave it
+   * alone. Unridden ghasts stay vanilla. Both sides must agree, as for {@link
+   * #passesThroughEntities}: the server replays every vehicle move. Cheapest check first: an
+   * unridden ghast pays one passenger-list test.
+   */
+  public static boolean ignoresNaturalForces(HappyGhast ghast) {
+    if (!ghast.isVehicle()) {
+      return false;
+    }
+    GlideSettings settings = activeSettings(ghast);
+    return settings != null && settings.ignoreNaturalForces();
   }
 
   public static FlightInput input(Player rider) {

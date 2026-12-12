@@ -14,6 +14,12 @@ Fabric mod for Minecraft 26.3.
   while building in the air, inside mountains or in tight spaces. Turn it off whenever you want.
 - **Glide through mobs and boats:** your ghast passes through boats, mobs and other ghasts
   without bumping into them or pushing them away (can be turned off).
+- **Remove tank controls** (optional): your ghast faces where you look at once, and speeds up and
+  stops like creative flight.
+- **Unaffected by the elements** (optional): while you fly it, currents, bubble columns,
+  explosions, wind charges, cobwebs, powder snow and berry bushes no longer push or slow your ghast.
+- **Pass through blocks when called** (optional): your ghast flies through blocks and water right to
+  you and stops at a free spot nearby.
 - **Mine at normal speed:** break blocks while riding as fast as standing on the ground, instead
   of 5 times slower (can be turned off).
 - **Balanced speed:** faster than a vanilla Happy Ghast, but much slower than elytra, so it is a
@@ -27,6 +33,8 @@ Fabric mod for Minecraft 26.3.
 - **Build through your ghast** (optional): place blocks where its body is while you ride.
 - **Speed from potions** (optional): instead of a preset, your ghast flies at vanilla speed until
   you splash it with a Speed potion, and beacons can count too.
+- **Beacon Speed counts too** (optional): a beacon's Speed on you makes your ghast fly at least
+  like the Fast (Speed I) or Creative (Speed II) preset, never slower than your own speeds.
 - **Vanilla controls option:** fly the base-game way if you prefer, keeping every other feature.
 - **Leave it how you like:** when you get off, it floats around naturally, roams up to 30 blocks
   while staying within reach, stays completely still or wanders like vanilla. Your choice.

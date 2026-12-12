@@ -23,15 +23,16 @@ import net.minecraft.world.phys.Vec3;
  * Calling the last-ridden ghast. The ghast is moved directly ({@link GhastMotion}) while vanilla AI
  * is held still by the anchor: vanilla {@code GhastMoveControl} only adds a small impulse every few
  * ticks and gives up on any target with blocks in the way, so it cannot reach ~6 blocks/s. A call
- * never passes through blocks, whatever the caller's noclip setting: {@code Entity#move} collides
- * normally. When a move is blocked sideways the ghast climbs straight up until the way towards the
- * target opens; when it is blocked above or below (over a wall it just climbed, under a ceiling) it
- * flies level until it can rise or sink again. When it stops getting anywhere ({@link
- * CallProgress}) it gives up and anchors where it is, unless it already stopped near the caller
- * ({@link #isNearEnough}: the spot beside them can lie inside terrain, on a hillside), which counts
- * as arrived. A ghast inside blocks or water when called first gets out the way it does after a
- * dismount ({@link DismountUnstuck}), then flies; a call never stops that move (the timeout does
- * not run during it, and a call that ends while it waits leaves it pending).
+ * collides with blocks by default, whatever the caller's glide noclip setting: {@code Entity#move}
+ * collides normally (for "Pass through blocks when called" see below). When a move is blocked
+ * sideways the ghast climbs straight up until the way towards the target opens; when it is blocked
+ * above or below (over a wall it just climbed, under a ceiling) it flies level until it can rise or
+ * sink again. When it stops getting anywhere ({@link CallProgress}) it gives up and anchors where
+ * it is, unless it already stopped near the caller ({@link #isNearEnough}: the spot beside them can
+ * lie inside terrain, on a hillside), which counts as arrived. A ghast inside blocks or water when
+ * called first gets out the way it does after a dismount ({@link DismountUnstuck}), then flies; a
+ * call never stops that move (the timeout does not run during it, and a call that ends while it
+ * waits leaves it pending).
  *
  * <p>In the open the ghast does not fly straight at the caller: it aims a little ahead of itself at
  * the height {@link CallCruise} gives, about 20 blocks over the ground, and glides down near the
@@ -39,6 +40,16 @@ import net.minecraft.world.phys.Vec3;
  * ({@link #clearOfLiquid}). Under a roof, in caves or below the Nether's bedrock (the ghast is
  * below the heightmap) it keeps the straight line: rising would only press it against the ceiling,
  * away from doorways and tunnels at its own height.
+ *
+ * <p>With "Pass through blocks when called" in effect for the caller (server policy allowing
+ * noclip; read once when the call starts) the ghast flies straight to the usual stop point through
+ * blocks and water ({@link #isNoclipCall}: no cruise height, climbing nor giving up for lack of
+ * progress). Within {@link CallCruise#LOOKAHEAD} of it, and again whenever the caller changes
+ * block, it looks for a free spot near that point ({@link FreeSpots#nearStop}) and stops there.
+ * With none (a narrow tunnel) it goes back to the last free spot it passed ({@link FreeTrail}),
+ * faces the caller and ends as "cannot reach". Every end of such a call (also timeout, the caller
+ * leaving) moves it out of any blocks it is left in, the way it does after a dismount ({@link
+ * #end}). Boarding it mid-flight stays vanilla: a rider can board it inside blocks (accepted).
  *
  * <p>The ghast turns towards where it flies and only thrusts as much as it faces that way, speeds
  * up and brakes like default glide, and on arrival turns to face the caller before anchoring (a
@@ -116,6 +127,14 @@ public final class GhastCalls {
    */
   static final double LIQUID_FREE_HEIGHT = 4.0;
 
+  /**
+   * Shortest wait between two searches for a stop spot while the ghast goes back for lack of one
+   * and the caller keeps moving: one second. A search costs up to ~1 ms (open air all around a
+   * closed bunker: every candidate free, none seeing the caller); a walking caller changes block
+   * every 4-5 ticks.
+   */
+  static final int STOP_SPOT_RESEARCH_TICKS = 20;
+
   private static final double MIN_HORIZONTAL_LENGTH_SQUARED = 1.0E-4;
 
   private GhastCalls() {}
@@ -162,7 +181,8 @@ public final class GhastCalls {
    * nearby, {@link #playForFarCaller} for the caller) and the caller is told how far it is; a ghast
    * already near says nothing until it has turned to face the caller ("arrived"). A ghast stuck in
    * blocks or water is marked to get unstuck first ({@link DismountUnstuck#markIfStuck}), so it
-   * flies only once free.
+   * flies only once free; one flying through blocks does not wait, and is only "already near" when
+   * its box is free.
    */
   public static CallResult call(Player player, ServerLevel level) {
     UUID ghastId = player.getAttached(GhastAttachments.LAST_RIDDEN_GHAST);
@@ -177,18 +197,31 @@ public final class GhastCalls {
       return CallResult.BUSY;
     }
     LeaveMode leaveMode = GhastIdleDrift.leaveModeOf(player);
+    GlideSettings settings = ServerGlideSessions.get(player);
+    boolean throughBlocks = settings != null && settings.passThroughBlocksWhenCalled();
     GhastAnchors.anchor(ghast, leaveMode);
-    DismountUnstuck.markIfStuck(ghast);
-    boolean alreadyNear = !DismountUnstuck.isActive(ghast) && isAlreadyNear(ghast, player);
-    ghast.setAttached(
-        GhastAttachments.CALL,
+    if (!throughBlocks) {
+      DismountUnstuck.markIfStuck(ghast);
+    }
+    boolean alreadyNear =
+        !DismountUnstuck.isActive(ghast)
+            && isAlreadyNear(ghast, player)
+            && (!throughBlocks || FreeSpots.isFree(ghast, ghast.getBoundingBox()));
+    GhastCall call =
         GhastCall.started(
             player,
             leaveMode,
             alreadyNear,
             callTimeoutTicks(callDistance),
             ghast.getY(),
-            CallCruise.startHeight(groundY(ghast), ghast.getY(), highestY(ghast))));
+            CallCruise.startHeight(groundY(ghast), ghast.getY(), highestY(ghast)),
+            throughBlocks);
+    FreeTrail trail = call.trail();
+    if (trail != null) {
+      // The start counts as passed: a ghast flush against a wall never passes another free spot.
+      trail.update(ghast);
+    }
+    ghast.setAttached(GhastAttachments.CALL, call);
     ghast.playAmbientSound();
     playForFarCaller(player, ghast);
     if (!alreadyNear) {
@@ -218,6 +251,12 @@ public final class GhastCalls {
               ghast.getVoicePitch(),
               ghast.getRandom().nextLong()));
     }
+  }
+
+  /** True while {@code ghast} flies a call through blocks (noclip collision, server only). */
+  public static boolean isNoclipCall(HappyGhast ghast) {
+    GhastCall call = ghast.getAttached(GhastAttachments.CALL);
+    return call != null && call.passesThroughBlocks();
   }
 
   /**
@@ -252,6 +291,10 @@ public final class GhastCalls {
     if (DismountUnstuck.isActive(ghast)) {
       // Waiting for a player to step off its head before moving out of blocks.
       ghast.setAttached(GhastAttachments.CALL, call.waited());
+      return;
+    }
+    if (call.passesThroughBlocks()) {
+      flyThroughBlocks(ghast, call);
       return;
     }
     Vec3 offset =
@@ -310,6 +353,78 @@ public final class GhastCalls {
             cruiseY));
   }
 
+  /**
+   * One flight step through blocks: straight at the usual stop point ({@link #targetBeside}) and,
+   * near it, at the stop spot chosen there ({@link #withStopSpot}); on arrival it turns to face the
+   * caller and ends ("arrived" at a free spot near them, else "cannot reach"). Cost per tick
+   * without a search: one stop point, one noclip move and one block comparison ({@link
+   * FreeTrail#update}; a box check when the ghast enters a new block).
+   */
+  private static void flyThroughBlocks(HappyGhast ghast, GhastCall call) {
+    Player caller = call.caller();
+    GhastCall current = call;
+    Vec3 offset;
+    if (call.alreadyNear()) {
+      offset = Vec3.ZERO;
+    } else {
+      Vec3 beside = targetBeside(ghast, caller);
+      current = withStopSpot(ghast, call, beside);
+      Vec3 spot = current.stopSpot();
+      offset = (spot == null ? beside : spot).subtract(ghast.position());
+    }
+    if (offset.length() > GhastMotion.ARRIVAL_TOLERANCE) {
+      double speed = fly(ghast, offset, current.speed());
+      FreeTrail trail = current.trail();
+      if (trail != null) {
+        trail.update(ghast);
+      }
+      ghast.setAttached(GhastAttachments.CALL, current.flownThroughBlocks(speed));
+      return;
+    }
+    float callerYaw = GhastMotion.yawOf(caller.getX() - ghast.getX(), caller.getZ() - ghast.getZ());
+    if (GhastMotion.turnToward(ghast, callerYaw, YAW_SNAP_DEGREES) != 0.0F) {
+      ghast.setAttached(GhastAttachments.CALL, current.waited());
+      return;
+    }
+    end(ghast, current);
+    boolean arrived = current.alreadyNear() || current.stopSpotFree();
+    caller.sendOverlayMessage(
+        Component.translatable(arrived ? ARRIVED_MESSAGE : CANNOT_REACH_MESSAGE));
+  }
+
+  /**
+   * {@code call} with the stop spot to fly to, null while it is still far from the stop point
+   * {@code beside}. Kept while the caller stays in the same block; otherwise searched again ({@link
+   * FreeSpots#nearStop}) when within {@link CallCruise#LOOKAHEAD} of {@code beside}, or when it is
+   * going back for lack of a free spot (it may be far by then; at most once per {@link
+   * #STOP_SPOT_RESEARCH_TICKS}, since the caller may keep walking far from it). With no free spot
+   * near the caller it is the last free spot passed ({@link FreeTrail}), or {@code beside} itself
+   * when there is none ({@link #end} then gets the ghast out of blocks).
+   */
+  private static GhastCall withStopSpot(HappyGhast ghast, GhastCall call, Vec3 beside) {
+    Player caller = call.caller();
+    long callerBlock = caller.blockPosition().asLong();
+    Vec3 known = call.stopSpot();
+    if (known != null && call.stopSpotCallerBlock() == callerBlock) {
+      return call;
+    }
+    boolean goingBack = known != null && !call.stopSpotFree();
+    if (goingBack && call.stopSpotSearchedAt() - call.remainingTicks() < STOP_SPOT_RESEARCH_TICKS) {
+      return call;
+    }
+    if (!goingBack
+        && ghast.position().distanceToSqr(beside) > CallCruise.LOOKAHEAD * CallCruise.LOOKAHEAD) {
+      return known == null ? call : call.withStopSpot(null, false, callerBlock);
+    }
+    Vec3 spot = FreeSpots.nearStop(ghast, beside, caller);
+    if (spot != null) {
+      return call.withStopSpot(spot, true, callerBlock);
+    }
+    FreeTrail trail = call.trail();
+    Vec3 back = trail != null && trail.isRecorded() ? trail.position() : beside;
+    return call.withStopSpot(back, false, callerBlock);
+  }
+
   /** First free height above the ground under the ghast: liquids count, leaves do not. */
   private static int groundY(HappyGhast ghast) {
     return ghast
@@ -365,23 +480,45 @@ public final class GhastCalls {
    */
   private static void giveUp(HappyGhast ghast, GhastCall call) {
     Player caller = call.caller();
-    boolean arrived = !DismountUnstuck.isActive(ghast) && isNearEnough(ghast, caller);
     end(ghast, call);
+    boolean arrived =
+        !DismountUnstuck.isActive(ghast)
+            && (call.passesThroughBlocks()
+                ? isAtFreeStopSpot(ghast, call)
+                : isNearEnough(ghast, caller));
     caller.sendOverlayMessage(
         Component.translatable(arrived ? ARRIVED_MESSAGE : CANNOT_REACH_MESSAGE));
   }
 
   /**
-   * Anchors where the ghast is (outside blocks: it never flew through any). A ghast still waiting
-   * to get out of blocks or water only drops the call: it was anchored with the call's leave mode
-   * when the call started, and {@link DismountUnstuck} still moves it out once free of players.
+   * Anchors where the ghast is: outside blocks, since a colliding call never flies through any and
+   * a call through blocks first marks the ghast to get out of them ({@link
+   * DismountUnstuck#markIfStuck}; a free box is left alone). A ghast still waiting to get out of
+   * blocks or water only drops the call: it was anchored with the call's leave mode when the call
+   * started, and {@link DismountUnstuck} still moves it out once free of players.
    */
   private static void end(HappyGhast ghast, GhastCall call) {
+    if (call.passesThroughBlocks()) {
+      DismountUnstuck.markIfStuck(ghast);
+    }
     if (DismountUnstuck.isActive(ghast)) {
       ghast.removeAttached(GhastAttachments.CALL);
     } else {
       GhastAnchors.anchor(ghast, call.leaveMode());
     }
+  }
+
+  /**
+   * A call through blocks has arrived only at the free spot it chose near the caller (up to ~5.8
+   * blocks from the usual stop point, so {@link #isNearEnough} does not fit), or when it was
+   * already near.
+   */
+  private static boolean isAtFreeStopSpot(HappyGhast ghast, GhastCall call) {
+    Vec3 spot = call.stopSpot();
+    return call.alreadyNear()
+        || (call.stopSpotFree()
+            && spot != null
+            && spot.distanceTo(ghast.position()) <= GhastMotion.ARRIVAL_TOLERANCE);
   }
 
   /**

@@ -150,6 +150,20 @@ public final class GhastOptionsGameTest {
   }
 
   @GameTest(maxTicks = 20)
+  public void withoutPotionsOnlyTheRidersBeaconCounts(GameTestHelper helper) {
+    Parked parked = parked(helper, GlideSettings.DEFAULTS);
+    Player rider = parked.rider();
+    parked.ghast().addEffect(new MobEffectInstance(MobEffects.SPEED, EFFECT_TICKS, SPEED_II));
+
+    helper.assertTrue(
+        GlideRules.beaconAmplifier(rider) == PotionFlightSpeeds.NO_EFFECT,
+        "the ghast's own Speed must not count without potions");
+    rider.addEffect(new MobEffectInstance(MobEffects.SPEED, EFFECT_TICKS, SPEED_I, true, true));
+    helper.assertTrue(GlideRules.beaconAmplifier(rider) == SPEED_I, "beacon counts");
+    helper.succeed();
+  }
+
+  @GameTest(maxTicks = 20)
   public void potionTheRiderDrankDoesNotCount(GameTestHelper helper) {
     Parked parked = parked(helper, GlideSettings.DEFAULTS);
     Player rider = parked.rider();

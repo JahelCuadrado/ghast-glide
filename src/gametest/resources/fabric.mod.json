@@ -14,8 +14,11 @@
       "com.einsteinmods.ghastglide.gametest.GhastLightGameTest",
       "com.einsteinmods.ghastglide.gametest.GhastOptionsGameTest",
       "com.einsteinmods.ghastglide.gametest.MiningWhileRidingGameTest",
+      "com.einsteinmods.ghastglide.gametest.NaturalForcesGameTest",
+      "com.einsteinmods.ghastglide.gametest.NoclipCallGameTest",
       "com.einsteinmods.ghastglide.gametest.NoclipGameTest",
       "com.einsteinmods.ghastglide.gametest.PassThroughEntitiesGameTest",
+      "com.einsteinmods.ghastglide.gametest.RemoveTankControlsGameTest",
       "com.einsteinmods.ghastglide.gametest.RiderClearanceGameTest",
       "com.einsteinmods.ghastglide.gametest.SharedRideGameTest"
     ],

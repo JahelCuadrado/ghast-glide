@@ -7,13 +7,11 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.happyghast.HappyGhast;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -221,9 +219,8 @@ final class DismountUnstuck {
 
   /** Where the ghast should go, or null when it is not stuck or already at the best spot. */
   private static @Nullable Vec3 destination(HappyGhast ghast) {
-    Level level = ghast.level();
     AABB box = ghast.getBoundingBox();
-    if (level.noBlockCollision(ghast, box) && waterTop(level, box) <= box.minY) {
+    if (FreeSpots.isFree(ghast, box)) {
       return null;
     }
     double tentacleReach = box.getYsize() * TENTACLE_REACH_PER_BOX_HEIGHT;
@@ -250,7 +247,7 @@ final class DismountUnstuck {
     double limit = box.minY + MAX_RISE_LAYERS;
     AABB candidate = box;
     while (true) {
-      double top = waterTop(level, candidate);
+      double top = FreeSpots.waterTop(level, candidate);
       AABB withTentacles = candidate.expandTowards(0.0, -tentacleReach, 0.0);
       for (VoxelShape shape : level.getBlockCollisions(ghast, withTentacles)) {
         if (shape.isEmpty()) {
@@ -268,26 +265,6 @@ final class DismountUnstuck {
     }
   }
 
-  /**
-   * Highest water surface inside {@code box}, or {@code box.minY} when none lies above its bottom
-   * (water whose surface is at or below the bottom does not count).
-   */
-  private static double waterTop(Level level, AABB box) {
-    double top = box.minY;
-    BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-    for (int y = Mth.floor(box.minY); y < box.maxY; y++) {
-      for (int x = Mth.floor(box.minX); x < box.maxX; x++) {
-        for (int z = Mth.floor(box.minZ); z < box.maxZ; z++) {
-          FluidState fluid = level.getFluidState(pos.set(x, y, z));
-          if (fluid.is(FluidTags.WATER)) {
-            top = Math.max(top, y + fluid.getHeight(level, pos));
-          }
-        }
-      }
-    }
-    return top;
-  }
-
   /** Best of the whole-block offsets around the midpoint between the hollow's walls. */
   private static Vec3 hollowSpot(HappyGhast ghast, AABB box) {
     Vec3 centre = box.getCenter();
@@ -303,8 +280,8 @@ final class DismountUnstuck {
           HollowSpot spot =
               new HollowSpot(
                   position,
-                  blockOverlap(ghast, moved),
-                  waterOverlap(ghast.level(), moved),
+                  FreeSpots.blockOverlap(ghast, moved),
+                  FreeSpots.waterOverlap(ghast.level(), moved),
                   dx * dx + dz * dz,
                   Math.abs(dy));
           if (best == null || BEST_SPOT_FIRST.compare(spot, best) < 0) {
@@ -372,33 +349,6 @@ final class DismountUnstuck {
         .getBlockState(pos)
         .getCollisionShape(level, pos, CollisionContext.of(ghast))
         .isEmpty();
-  }
-
-  private static int blockOverlap(HappyGhast ghast, AABB box) {
-    int count = 0;
-    for (VoxelShape shape : ghast.level().getBlockCollisions(ghast, box)) {
-      if (!shape.isEmpty()) {
-        count++;
-      }
-    }
-    return count;
-  }
-
-  /** Water blocks inside {@code box} whose surface lies above its bottom. */
-  private static int waterOverlap(Level level, AABB box) {
-    int count = 0;
-    BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-    for (int y = Mth.floor(box.minY); y < box.maxY; y++) {
-      for (int x = Mth.floor(box.minX); x < box.maxX; x++) {
-        for (int z = Mth.floor(box.minZ); z < box.maxZ; z++) {
-          FluidState fluid = level.getFluidState(pos.set(x, y, z));
-          if (fluid.is(FluidTags.WATER) && y + fluid.getHeight(level, pos) > box.minY) {
-            count++;
-          }
-        }
-      }
-    }
-    return count;
   }
 
   /** A candidate destination in the hollow and how well it fits. */

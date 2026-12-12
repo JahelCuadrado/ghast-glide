@@ -28,6 +28,18 @@ public final class GhastAnchors {
     return DismountUnstuck.isMoving(ghast);
   }
 
+  /**
+   * A ghast entered a server level (chunk load, world load, spawn): an anchored one left inside
+   * blocks or water gets out first. Calls and unstuck moves are not saved and phasing is not
+   * either, so a ghast saved mid-way (a call through blocks, an unstuck move) would otherwise stay
+   * buried and suffocate. Cost: one box check per anchored ghast when it loads.
+   */
+  public static void onLoaded(HappyGhast ghast) {
+    if (isAnchored(ghast) && !DismountUnstuck.isActive(ghast)) {
+      DismountUnstuck.markIfStuck(ghast);
+    }
+  }
+
   /** A player started riding: the anchor is released and the ghast remembered for calls. */
   public static void onPassengerAdded(HappyGhast ghast, Entity passenger) {
     if (ghast.level().isClientSide()) {
@@ -156,11 +168,16 @@ public final class GhastAnchors {
     ghast.removeAttached(GhastAttachments.IDLE_DRIFT);
   }
 
-  /** Once untied, a ghast whose leash suspended its anchor anchors there with the same mode. */
+  /**
+   * Once untied, a ghast whose leash suspended its anchor anchors there with the same mode, and
+   * gets out first if it is left inside blocks or water (a leash can take a ghast mid-way through a
+   * call through blocks, which it ends).
+   */
   private static void resumeAfterLeash(HappyGhast ghast) {
     AnchorRest rest = ghast.getAttached(GhastAttachments.ANCHOR_REST);
     if (rest != null && !ghast.isLeashed()) {
       anchor(ghast, rest.leaveMode());
+      DismountUnstuck.markIfStuck(ghast);
     }
   }
 }

@@ -31,6 +31,9 @@ public record GlideSettingsPayload(GlideSettings settings) implements CustomPack
             buffer.writeBoolean(value.callWithHorn());
             buffer.writeBoolean(value.speedFromPotions());
             buffer.writeBoolean(value.beaconCountsForSpeed());
+            buffer.writeBoolean(value.removeTankControls());
+            buffer.writeBoolean(value.ignoreNaturalForces());
+            buffer.writeBoolean(value.passThroughBlocksWhenCalled());
           },
           buffer ->
               new GlideSettingsPayload(
@@ -47,6 +50,9 @@ public record GlideSettingsPayload(GlideSettings settings) implements CustomPack
                           buffer.readBoolean(),
                           buffer.readBoolean(),
                           buffer.readDouble(),
+                          buffer.readBoolean(),
+                          buffer.readBoolean(),
+                          buffer.readBoolean(),
                           buffer.readBoolean(),
                           buffer.readBoolean(),
                           buffer.readBoolean())

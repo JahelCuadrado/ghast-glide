@@ -6,6 +6,7 @@ import com.einsteinmods.ghastglide.core.ControlScheme;
 import com.einsteinmods.ghastglide.core.FlightPreset;
 import com.einsteinmods.ghastglide.core.GlideSettings;
 import com.einsteinmods.ghastglide.core.LeaveMode;
+import com.einsteinmods.ghastglide.core.ServerPolicy;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -121,17 +122,20 @@ public final class GlideSettingsScreen extends Screen {
   private final SliderControl vertical;
   private final SliderControl sprint;
   private final SliderControl acceleration;
+  private final TickBoxControl removeTankControls;
   private final CyclingControl<FlightPreset> preset;
   private final TickBoxControl noclip;
   private final TickBoxControl speedFromPotions;
   private final TickBoxControl beaconCountsForSpeed;
   private final SliderControl callDistance;
   private final TickBoxControl callWithHorn;
+  private final TickBoxControl passThroughBlocksWhenCalled;
   private final CyclingControl<LeaveMode> leaveMode;
   private final TickBoxControl hangBoat;
   private final TickBoxControl buildThroughGhast;
   private final TickBoxControl mineAtNormalSpeed;
   private final TickBoxControl passThroughEntities;
+  private final TickBoxControl ignoreNaturalForces;
   private final CyclingControl<FirstPersonVisibility> ghastFirstPerson;
   private final CyclingControl<FirstPersonVisibility> cargoFirstPerson;
 
@@ -233,6 +237,9 @@ public final class GlideSettingsScreen extends Screen {
             settings.accelerationSeconds(),
             defaults.accelerationSeconds(),
             onSpeedChange);
+    removeTankControls =
+        toggle(
+            "remove_tank_controls", settings.removeTankControls(), defaults.removeTankControls());
     speedFromPotions =
         toggle("speed_from_potions", settings.speedFromPotions(), defaults.speedFromPotions());
     beaconCountsForSpeed =
@@ -252,6 +259,11 @@ public final class GlideSettingsScreen extends Screen {
             defaults.callDistance(),
             value -> updateButtons());
     callWithHorn = toggle("call_with_horn", settings.callWithHorn(), defaults.callWithHorn());
+    passThroughBlocksWhenCalled =
+        toggle(
+            "pass_through_blocks_when_called",
+            settings.passThroughBlocksWhenCalled(),
+            defaults.passThroughBlocksWhenCalled());
     leaveMode =
         register(
             new CyclingControl<>(
@@ -273,6 +285,11 @@ public final class GlideSettingsScreen extends Screen {
             "pass_through_entities",
             settings.passThroughEntities(),
             defaults.passThroughEntities());
+    ignoreNaturalForces =
+        toggle(
+            "ignore_natural_forces",
+            settings.ignoreNaturalForces(),
+            defaults.ignoreNaturalForces());
     ClientPreferences preferences = state.preferences();
     ghastFirstPerson =
         visibility(
@@ -313,12 +330,21 @@ public final class GlideSettingsScreen extends Screen {
             vertical,
             sprint,
             acceleration,
+            removeTankControls,
             speedFromPotions,
             beaconCountsForSpeed));
     addGroup(
         "riding",
-        List.of(noclip, passThroughEntities, buildThroughGhast, mineAtNormalSpeed, hangBoat));
-    addGroup("leaving_calling", List.of(leaveMode, callDistance, callWithHorn));
+        List.of(
+            noclip,
+            passThroughEntities,
+            ignoreNaturalForces,
+            buildThroughGhast,
+            mineAtNormalSpeed,
+            hangBoat));
+    addGroup(
+        "leaving_calling",
+        List.of(leaveMode, callDistance, callWithHorn, passThroughBlocksWhenCalled));
     addGroup("first_person", List.of(ghastFirstPerson, cargoFirstPerson));
     addGroup("keys", List.copyOf(keyControls.values()));
 
@@ -549,7 +575,10 @@ public final class GlideSettingsScreen extends Screen {
         callDistance.get(),
         callWithHorn.get(),
         speedFromPotions.get(),
-        beaconCountsForSpeed.get());
+        beaconCountsForSpeed.get(),
+        removeTankControls.get(),
+        ignoreNaturalForces.get(),
+        passThroughBlocksWhenCalled.get());
   }
 
   private boolean hasPendingChanges() {
@@ -559,8 +588,11 @@ public final class GlideSettingsScreen extends Screen {
   /**
    * Button labels follow YACL: Save Changes / Done, Cancel / Reset; Undo only with changes. Every
    * value change ends here, so it also greys out the rows that do nothing right now, which keep
-   * their values: speeds with vanilla controls or speed from potions, potion rows with vanilla
-   * controls, and the call key with a goat horn.
+   * their values: speeds with vanilla controls or speed from potions, potion rows and "Remove tank
+   * controls" with vanilla controls, the acceleration with "Remove tank controls" on a server with
+   * the mod (creative drag instead), the call key with a goat horn, and "Pass through blocks when
+   * called" while connected to a server that forbids noclip, which includes servers without the mod
+   * (no calls there); outside a world no policy is known yet and it stays active.
    */
   private void updateButtons() {
     boolean modControls = controlScheme.get() == ControlScheme.MOD;
@@ -568,9 +600,14 @@ public final class GlideSettingsScreen extends Screen {
     for (OptionControl<?> speedRow : List.of(preset, horizontal, vertical, sprint, acceleration)) {
       speedRow.active = speedsApply;
     }
+    // On a server without the mod "Remove tank controls" does nothing and acceleration applies.
+    acceleration.active = speedsApply && !(removeTankControls.get() && !state.isClientOnly());
+    removeTankControls.active = modControls;
     speedFromPotions.active = modControls;
-    beaconCountsForSpeed.active = modControls && speedFromPotions.get();
+    beaconCountsForSpeed.active = modControls;
     callKey.active = !callWithHorn.get();
+    ServerPolicy policy = state.serverPolicy();
+    passThroughBlocksWhenCalled.active = policy == null || policy.allowNoclip();
     boolean pending = hasPendingChanges();
     saveOrDone.setMessage(pending ? SAVE : CommonComponents.GUI_DONE);
     saveOrDone.setTooltip(pending ? SAVE_TOOLTIP : DONE_TOOLTIP);

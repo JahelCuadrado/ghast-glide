@@ -25,16 +25,20 @@ public final class GlideMovement {
     Vec3 current = ghast.getDeltaMovement();
     Motion currentMotion = new Motion(current.x, current.y, current.z);
     FlightInput input = GlideRules.input(rider);
+    boolean pitchSteering = GlideRules.pitchSteering(rider);
     Motion accelerated =
-        GlideRules.pitchSteering(rider)
+        pitchSteering
             ? CreativeFlightModel.acceleratePitchSteered(currentMotion, input, settings)
             : CreativeFlightModel.accelerate(currentMotion, input, settings);
     ghast.setDeltaMovement(accelerated.x(), accelerated.y(), accelerated.z());
     ghast.move(MoverType.SELF, ghast.getDeltaMovement());
     // Entity#move zeroes blocked axes in delta movement; drag applies to what is left.
     Vec3 afterMove = ghast.getDeltaMovement();
+    Motion afterMoveMotion = new Motion(afterMove.x, afterMove.y, afterMove.z);
     Motion next =
-        CreativeFlightModel.applyDrag(new Motion(afterMove.x, afterMove.y, afterMove.z), settings);
+        pitchSteering
+            ? CreativeFlightModel.applyPitchSteeredDrag(afterMoveMotion, settings)
+            : CreativeFlightModel.applyDrag(afterMoveMotion, settings);
     ghast.setDeltaMovement(next.x(), next.y(), next.z());
   }
 
@@ -59,6 +63,23 @@ public final class GlideMovement {
     }
     ((PhasingGhast) ghast).ghastglide$setPhasing(true);
     return allowed;
+  }
+
+  /**
+   * "Remove tank controls": called at the end of {@code HappyGhast#tickRidden}, which turns the
+   * ghast only 8% of the way to the rider's yaw per tick ({@code yRot += wrapDegrees(riderYaw -
+   * yRot) * 0.08F}); the ghast then faces the rider's yaw at once. Must run before {@link
+   * #keepRidersClearAfterTurn}, so a turn that would sweep a rider into blocks is still undone.
+   *
+   * <p>Cost per tick, only for a ridden ghast: one settings lookup (a field on the client, a map
+   * lookup on the server) and two boolean tests; four float writes with the option on. No
+   * allocation.
+   */
+  public static void faceRiderWithoutTankControls(HappyGhast ghast, Player rider) {
+    GlideSettings settings = GlideRules.settingsFor(rider);
+    if (settings != null && GlideRules.usesCreativeHandling(rider, settings)) {
+      applyYaw(ghast, rider.getYRot());
+    }
   }
 
   /**

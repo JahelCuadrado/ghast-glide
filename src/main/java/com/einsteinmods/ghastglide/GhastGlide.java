@@ -1,5 +1,6 @@
 package com.einsteinmods.ghastglide;
 
+import com.einsteinmods.ghastglide.anchor.GhastAnchors;
 import com.einsteinmods.ghastglide.anchor.GhastAttachments;
 import com.einsteinmods.ghastglide.config.JsonConfigFile;
 import com.einsteinmods.ghastglide.config.ServerPolicyFile;
@@ -7,9 +8,11 @@ import com.einsteinmods.ghastglide.core.ServerPolicy;
 import com.einsteinmods.ghastglide.glide.ServerGlideSessions;
 import com.einsteinmods.ghastglide.network.GlideNetworking;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.animal.happyghast.HappyGhast;
 
 /** Common (client + server) entrypoint. */
 public final class GhastGlide implements ModInitializer {
@@ -22,6 +25,12 @@ public final class GhastGlide implements ModInitializer {
     ServerLifecycleEvents.SERVER_STARTING.register(
         server -> ServerGlideSessions.start(loadFilePolicy()));
     ServerLifecycleEvents.SERVER_STOPPED.register(server -> ServerGlideSessions.stop());
+    ServerEntityEvents.ENTITY_LOAD.register(
+        (entity, level) -> {
+          if (entity instanceof HappyGhast ghast) {
+            GhastAnchors.onLoaded(ghast);
+          }
+        });
   }
 
   public static Identifier id(String path) {

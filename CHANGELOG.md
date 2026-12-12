@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0 — 2026-12-13
+
+- **Remove tank controls** (new option, off by default): your ghast faces where you look at once,
+  and speeds up and stops like creative flight, with the same top speeds.
+- **Unaffected by the elements** (new option, off by default): while you fly it, your ghast is not
+  carried by currents or bubble columns, not pushed by explosions or wind charges, and not slowed by
+  cobwebs, powder snow or sweet berry bushes.
+- **Pass through blocks when called** (new option, off by default): your called ghast flies straight
+  to you through blocks and water and always stops at a free spot near you.
+- **Beacon Speed counts too** now also works without "Speed from potions": a beacon's Speed on you
+  makes your ghast fly at least like the Fast (Speed I) or Creative (Speed II) preset, never slower
+  than your own speeds. If you had it turned on with "Speed from potions" off, it now takes effect.
+
+If you play on a server with the mod, update both the client and the server to 1.4.0.
+
 ## 1.3.0 — 2026-10-30
 
 - **Your ghast really flies to you:** when called it climbs to about 20 blocks above the ground,
