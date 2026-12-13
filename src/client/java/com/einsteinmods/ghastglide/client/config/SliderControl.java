@@ -7,7 +7,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 /**
  * Decimal row in the style of YACL's slider controller: shows the value, and while hovered or
@@ -119,7 +118,7 @@ final class SliderControl extends OptionControl<Double> {
   }
 
   private boolean showsTrack() {
-    return active && (isHoveredOrFocused() || dragging);
+    return active && (isHighlighted() || dragging);
   }
 
   private int trackWidth() {
@@ -143,11 +142,11 @@ final class SliderControl extends OptionControl<Double> {
   }
 
   private void setFromMouse(double mouseX) {
-    double ratio = Mth.clamp((mouseX - trackLeft()) / (trackRight() - trackLeft()), 0.0, 1.0);
+    double ratio = Math.clamp((mouseX - trackLeft()) / (trackRight() - trackLeft()), 0.0, 1.0);
     setByPlayer(snap(min + ratio * (max - min)));
   }
 
   private double snap(double raw) {
-    return Mth.clamp(Math.round(raw * stepsPerUnit) / stepsPerUnit, min, max);
+    return Math.clamp(Math.round(raw * stepsPerUnit) / stepsPerUnit, min, max);
   }
 }

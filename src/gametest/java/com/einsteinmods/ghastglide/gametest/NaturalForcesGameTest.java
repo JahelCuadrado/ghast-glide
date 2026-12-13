@@ -212,7 +212,7 @@ public final class NaturalForcesGameTest {
       BlockState water =
           x == 0
               ? Blocks.WATER.defaultBlockState()
-              : Fluids.FLOWING_WATER.getFlowing(SOURCE_AMOUNT - x, false).createLegacyBlock();
+              : Fluids.WATER.getFlowing(SOURCE_AMOUNT - x).createLegacyBlock();
       for (int z = GHAST_MIN_Z; z <= GHAST_MAX_Z; z++) {
         helper.setBlock(x, WATER_Y, z, water);
       }

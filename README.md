@@ -5,7 +5,7 @@ barely useful to an essential building tool.
 
 A little bit of creative inside survival, to build comfortably anywhere.
 
-Fabric mod for Minecraft 26.3.
+Fabric mod for Minecraft 26.3 or 26.4.
 
 ## Features
 - **Fly like in creative:** WASD moves where you look, Space goes up, Sneak goes down, Sprint for

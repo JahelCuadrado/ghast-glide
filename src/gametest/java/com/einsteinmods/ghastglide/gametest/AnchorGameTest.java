@@ -21,7 +21,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -37,6 +36,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -1038,7 +1038,7 @@ public final class AnchorGameTest {
             Mth.ceil(box.maxY) - 1,
             Mth.ceil(box.maxZ) - 1)) {
       FluidState fluid = helper.getLevel().getFluidState(pos);
-      if (fluid.is(FluidTags.WATER)
+      if (fluid.is(Fluids.WATER)
           && pos.getY() + fluid.getHeight(helper.getLevel(), pos) > box.minY) {
         return true;
       }

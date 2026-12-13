@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.animal.happyghast.HappyGhast;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -111,7 +111,7 @@ final class FreeSpots {
       for (int x = Mth.floor(box.minX); x < box.maxX; x++) {
         for (int z = Mth.floor(box.minZ); z < box.maxZ; z++) {
           FluidState fluid = level.getFluidState(pos.set(x, y, z));
-          if (fluid.is(FluidTags.WATER)) {
+          if (fluid.is(Fluids.WATER)) {
             top = Math.max(top, y + fluid.getHeight(level, pos));
           }
         }
@@ -139,7 +139,7 @@ final class FreeSpots {
       for (int x = Mth.floor(box.minX); x < box.maxX; x++) {
         for (int z = Mth.floor(box.minZ); z < box.maxZ; z++) {
           FluidState fluid = level.getFluidState(pos.set(x, y, z));
-          if (fluid.is(FluidTags.WATER) && y + fluid.getHeight(level, pos) > box.minY) {
+          if (fluid.is(Fluids.WATER) && y + fluid.getHeight(level, pos) > box.minY) {
             count++;
           }
         }

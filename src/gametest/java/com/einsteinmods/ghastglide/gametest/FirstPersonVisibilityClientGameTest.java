@@ -22,7 +22,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.animal.ghast.HappyGhastHarnessModel;
 import net.minecraft.client.model.animal.ghast.HappyGhastModel;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -259,8 +258,9 @@ public final class FirstPersonVisibilityClientGameTest implements FabricClientGa
 
   /**
    * Submits a render state through its real renderer to a collector that only counts the ghast's
-   * models: harness submits are semi-transparent when drawn with {@code entity_translucent_cull}
-   * and the mod's alpha. Test-only, render thread.
+   * models: harness submits are semi-transparent when drawn with a blending render type (vanilla
+   * draws harnesses with opaque {@code armor_cutout_no_cull}) and the mod's alpha. Test-only,
+   * render thread.
    */
   private static final class SubmitRecorder implements InvocationHandler {
     private static final String SUBMIT_MODEL = "submitModel";
@@ -312,7 +312,7 @@ public final class FirstPersonVisibilityClientGameTest implements FabricClientGa
       } else if (arguments[0] instanceof HappyGhastHarnessModel) {
         harnesses++;
         if (arguments[RENDER_TYPE_ARGUMENT] instanceof RenderType renderType
-            && renderType.pipeline() == RenderPipelines.ENTITY_TRANSLUCENT_CULL
+            && renderType.hasBlending()
             && arguments[TINT_ARGUMENT] instanceof Integer tint
             && ARGB.alpha(tint) == SEMI_TRANSPARENT_ALPHA) {
           semiTransparentHarnesses++;

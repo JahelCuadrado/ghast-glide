@@ -29,7 +29,7 @@ abstract class EquipmentLayerRendererMixin {
           + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;"
           + "Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;"
           + "Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;"
-          + "ILnet/minecraft/resources/Identifier;II)V";
+          + "ILnet/minecraft/resources/Identifier;II)I";
 
   @ModifyExpressionValue(
       method = RENDER_LAYERS,

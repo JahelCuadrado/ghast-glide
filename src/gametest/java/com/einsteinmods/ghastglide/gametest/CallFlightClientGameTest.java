@@ -173,7 +173,11 @@ public final class CallFlightClientGameTest implements FabricClientGameTest {
   /** Every Happy Ghast ambient sound the client starts, wherever it comes from. */
   private static final class GhastSoundRecorder implements SoundEventListener {
     @Override
-    public void onPlaySound(SoundInstance sound, WeighedSoundEvents soundEvent, float range) {
+    public void onPlaySound(
+        SoundInstance sound,
+        WeighedSoundEvents soundEvent,
+        float range,
+        boolean soundEngineLoaded) {
       if (sound.getIdentifier().equals(SoundEvents.HAPPY_GHAST_AMBIENT.location())) {
         heard.add(new HeardSound(sound.getX(), sound.getY(), sound.getZ()));
       }

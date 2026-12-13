@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0+26.4 — 2026-12-13
+
+- Runs on Minecraft 26.4, with the same features as 1.4.0 for 26.3.
+
 ## 1.4.0 — 2026-12-13
 
 - **Remove tank controls** (new option, off by default): your ghast faces where you look at once,

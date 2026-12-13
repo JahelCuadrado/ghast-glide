@@ -124,15 +124,14 @@ final class GlideSettingsList extends ContainerObjectSelectionList<GlideSettings
     }
 
     @Override
-    public void extractContent(
-        GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       int x = getContentX();
       int y = getContentY();
       control.setRectangle(getContentWidth() - RESET_BUTTON_SIZE, OptionControl.HEIGHT, x, y);
-      control.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      control.extractRenderState(graphics);
       reset.active = control.active && !control.isDefault();
       reset.setPosition(control.getRight(), y);
-      reset.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      reset.extractRenderState(graphics);
       if (hovered || control.isFocused()) {
         describer.accept(control);
       }
@@ -189,10 +188,9 @@ final class GlideSettingsList extends ContainerObjectSelectionList<GlideSettings
     }
 
     @Override
-    public void extractContent(
-        GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
+    public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
       toggle.setPosition(getContentX(), getContentY());
-      toggle.extractRenderState(graphics, mouseX, mouseY, partialTick);
+      toggle.extractRenderState(graphics);
       graphics.text(
           font,
           name,
@@ -230,9 +228,8 @@ final class GlideSettingsList extends ContainerObjectSelectionList<GlideSettings
     }
 
     @Override
-    protected void extractContents(
-        GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-      if (isHoveredOrFocused()) {
+    protected void extractContents(GuiGraphicsExtractor graphics) {
+      if (isHighlighted()) {
         extractDefaultSprite(graphics);
       }
       extractDefaultLabel(

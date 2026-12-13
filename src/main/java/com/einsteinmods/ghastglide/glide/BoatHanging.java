@@ -1,7 +1,6 @@
 package com.einsteinmods.ghastglide.glide;
 
 import com.einsteinmods.ghastglide.core.GlideSettings;
-import com.einsteinmods.ghastglide.mixin.BoatItemAccessor;
 import java.util.OptionalDouble;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -17,10 +16,13 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.BoatItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Hangs a boat under the Happy Ghast its rider uses a boat item on, tied with vanilla's quad leash
@@ -73,13 +75,13 @@ public final class BoatHanging {
       return InteractionResult.SUCCESS;
     }
     ItemStack boatStack = player.getItemInHand(hand);
-    if (!(boatStack.getItem() instanceof BoatItem boatItem)) {
+    EntityType<?> boatType = boatType(boatStack);
+    if (boatType == null
+        || !(boatType.create(level, EntitySpawnReason.SPAWN_ITEM_USE)
+            instanceof AbstractBoat boat)) {
       return InteractionResult.PASS;
     }
-    AbstractBoat boat = boatType(boatItem).create(level, EntitySpawnReason.SPAWN_ITEM_USE);
-    if (boat == null) {
-      return InteractionResult.PASS;
-    }
+    Item boatItem = boatStack.getItem();
     // Same setup as BoatItem#use / BoatItem#getBoat.
     boat.setInitialPos(ghast.getX(), boatBottom.getAsDouble(), ghast.getZ());
     EntityType.<AbstractBoat>createDefaultStackConfig(level, boatStack, player).apply(boat);
@@ -102,7 +104,8 @@ public final class BoatHanging {
     if (player.getVehicle() != ghast || ghast.isBaby()) {
       return OptionalDouble.empty();
     }
-    if (!(player.getItemInHand(hand).getItem() instanceof BoatItem boatItem)) {
+    EntityType<?> boatType = boatType(player.getItemInHand(hand));
+    if (boatType == null) {
       return OptionalDouble.empty();
     }
     GlideSettings settings = GlideRules.settingsFor(player);
@@ -111,11 +114,15 @@ public final class BoatHanging {
         || findLeadSlot(player.getInventory()) == NO_SLOT) {
       return OptionalDouble.empty();
     }
-    return freeBoatBottom(ghast, boatType(boatItem).getDimensions());
+    return freeBoatBottom(ghast, boatType.getDimensions());
   }
 
-  private static EntityType<? extends AbstractBoat> boatType(BoatItem boatItem) {
-    return ((BoatItemAccessor) boatItem).ghastglide$entityType();
+  /**
+   * Entity type a boat item places, read from its stack as {@code BoatItem#getBoat} does ({@code
+   * TypedEntityData#getType}); null for any other item.
+   */
+  private static @Nullable EntityType<?> boatType(ItemStack stack) {
+    return stack.getItem() instanceof BoatItem ? TypedEntityData.getType(stack) : null;
   }
 
   /** First inventory slot (hands included) holding a lead, else {@link #NO_SLOT}. */
